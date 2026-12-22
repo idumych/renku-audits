@@ -1,111 +1,339 @@
 {
-  "updated": "2026-12-22 15:55",
-  "base": "b2f4bd0324",
-  "summary": "An audit of pkgman and the package kit on RenkuOS/Source main found 20 problems plus 10 smaller ones. Four agents are fixing them, one area each, and each fix is shown failing with the old code and passing with the new code in a Renku VM before its PR is opened.",
-  "areas": [
-    {"id": "dl", "name": "Downloads and trust", "state": "done", "prs": [1820],
-     "note": "All CI checks pass (builds and boot tests on x86_64, arm64, x86_gcc2h)."},
-    {"id": "parse", "name": "Package-file parser", "state": "working", "prs": [],
-     "note": "Crafting malformed files and writing tests."},
-    {"id": "cli", "name": "pkgman commands and manager", "state": "working", "prs": [],
-     "note": "Fixing prompts, options, transactions and cleanup."},
-    {"id": "solv", "name": "Versions, solver and repository cache", "state": "done", "prs": [1821],
-     "note": "Policy check passes; builds pending."}
-  ],
-  "findings": [
-    {"n": 1, "group": "must", "area": "parse", "title": "A crafted old-format package crashes pkgman or the package daemon",
-     "where": "src/kits/package/hpkg/v1/ReaderImplBaseV1.cpp:809-833",
-     "problem": "The version 1 reader never checks a field's type, so a number in the package-name field is used as a memory address.",
-     "status": "working", "pr": null, "result": ""},
-    {"n": 2, "group": "must", "area": "parse", "title": "The old-format reader reads past its buffer",
-     "where": "src/kits/package/hpkg/v1/PackageReaderImplV1.cpp:467-471",
-     "problem": "The strings length is never checked against the section length; a 1 KB file makes it copy from 256 MB past the buffer.",
-     "status": "working", "pr": null, "result": ""},
-    {"n": 3, "group": "must", "area": "dl", "title": "An https download can be redirected to plain http",
-     "where": "src/kits/network/libnetservices/HttpRequest.cpp:538-553",
-     "problem": "Nothing in a repository is signed, so all trust rests on TLS. A redirect to http switched TLS off and anyone on the network could serve their own packages.",
-     "status": "fixed", "pr": 1820, "result": "A download that starts on https and ends anywhere else is refused and discarded. Tested by hand in the VM."},
-    {"n": 4, "group": "must", "area": "dl", "title": "A server error makes pkgman retry forever",
-     "where": "src/kits/package/FetchFileJob.cpp:144-154, 190-201",
-     "problem": "Most 4xx/5xx answers were retried with no limit and no pause, appending each error page to the file.",
-     "status": "fixed", "pr": 1820, "result": "Old: 5,109 requests in 12 s until the VM ran out of ports. New: one request, a clean error. HTTP errors are never retried; dropped connections are resumed at most 5 times, 1 s apart."},
-    {"n": 5, "group": "must", "area": "cli", "title": "Prompts hang when stdin isn't a terminal; add-repo has no -y",
-     "where": "src/bin/pkgman/DecisionProvider.cpp:30-46",
-     "problem": "Over ssh, \"overwrite? [yes/no]\" waited forever on an open pipe.",
-     "status": "working", "pr": null, "result": ""},
-    {"n": 6, "group": "must", "area": "parse", "title": "A 40 KB file can make pkgman allocate gigabytes",
-     "where": "src/kits/package/hpkg/ReaderImplBase.cpp:1136-1186",
-     "problem": "Attribute nesting has no depth limit; each 3-byte level allocates a handler.",
-     "status": "working", "pr": null, "result": ""},
-    {"n": 7, "group": "must", "area": "cli", "title": "Failed installs leave a full copy of every download behind",
-     "where": "src/kits/package/manager/PackageManager.cpp:1083",
-     "problem": "Transaction folders are never removed on failure, and each retry copies the old downloads again.",
-     "status": "working", "pr": null, "result": ""},
-    {"n": 8, "group": "must", "area": "dl", "title": "A resumed download is corrupted when the server ignores the byte range",
-     "where": "src/kits/package/FetchFileJob.cpp:121-128",
-     "problem": "A full 200 answer was appended after the partial file.",
-     "status": "fixed", "pr": 1820, "result": "Old gave 15,000 bytes for a 10,000-byte file. New starts over on a 200 and rejects a wrong 206 range. Automated test."},
-    {"n": 9, "group": "must", "area": "cli", "title": "A package with no checksum is installed unchecked",
-     "where": "src/kits/package/DownloadFileRequest.cpp:66-67",
-     "problem": "An empty checksum skipped the check entirely.",
-     "status": "working", "pr": null, "result": ""},
-    {"n": 10, "group": "must", "area": "dl", "title": "An unfollowed redirect counts as a finished download",
-     "where": "src/kits/network/libnetservices/HttpRequest.cpp:516-520",
-     "problem": "Worse than the audit thought: the 307 constant was really 306 and 308 didn't exist, so neither was followed and the \"moved\" page was saved as the package.",
-     "status": "fixed", "pr": 1820, "result": "307 and 308 are followed; any other unfollowed 3xx is an error. Automated tests for 300, 307, 308."},
-    {"n": 11, "group": "must", "area": "dl", "title": "A TLS handshake that never finishes hangs pkgman",
-     "where": "src/kits/network/libnetapi/SecureSocket.cpp:631-639",
-     "problem": "The handshake loop retried forever after the read timeout.",
-     "status": "fixed", "pr": 1820, "result": "Confirmed first: the old code was still hanging at 180 s. New fails at the 60 s timeout. Automated test."},
-    {"n": 12, "group": "should", "area": "solv", "title": "\"Not equal\" dependencies can never be satisfied",
-     "where": "src/libs/libsolv/ext/repo_haiku.cpp:88-89",
-     "problem": "!= mapped to no libsolv flags, which matches nothing.",
-     "status": "fixed", "pr": 1821, "result": "Old: \"Operation not supported\". New installs when another version is available, gives a clear error otherwise, and enforces conflicts that were ignored."},
-    {"n": 13, "group": "should", "area": "solv", "title": "Large revision numbers sort wrong",
-     "where": "src/kits/package/PackageVersion.cpp:120",
-     "problem": "A subtraction overflowed past 2^31.",
-     "status": "fixed", "pr": 1821, "result": "Compared without subtracting. Unit test."},
-    {"n": 14, "group": "should", "area": "cli", "title": "pkgman drop-repo -y is a usage error",
-     "where": "src/bin/pkgman/command_drop_repo.cpp:56",
-     "problem": "The short option string was \"hu\".",
-     "status": "working", "pr": null, "result": ""},
-    {"n": 15, "group": "should", "area": "cli", "title": "After a rename, autoremove can delete a package you installed",
-     "where": "src/kits/package/manager/PackageManager.cpp:1480-1503",
-     "problem": "A replacing package was marked auto-installed.",
-     "status": "working", "pr": null, "result": ""},
-    {"n": 16, "group": "should", "area": "solv", "title": "A refresh can report success while keeping the old list",
-     "where": "src/kits/package/RefreshRepositoryRequest.cpp:111-120",
-     "problem": "The download step's error was thrown away.",
-     "status": "fixed", "pr": 1821, "result": "The error now fails the request. Old exited 0; new reports the real error."},
-    {"n": 17, "group": "should", "area": "cli", "title": "pkgman cleanup hides errors and can exit 0 on failure",
-     "where": "src/bin/pkgman/command_cleanup.cpp:97-109",
-     "problem": "Error text was never printed and a raw status_t was used as the exit code.",
-     "status": "working", "pr": null, "result": ""},
-    {"n": 18, "group": "should", "area": "cli", "title": "A lost daemon during commit becomes \"General system error\"",
-     "where": "src/kits/package/DaemonClient.cpp:142",
-     "problem": "SendMessage's result was ignored.",
-     "status": "working", "pr": null, "result": ""},
-    {"n": 19, "group": "should", "area": "parse", "title": "Out of memory crashes the parser instead of returning an error",
-     "where": "headers/private/package/hpkg/ReaderImplBase.h:247",
-     "problem": "The handlers' operator new isn't declared noexcept, so NULL checks after it are dead code.",
-     "status": "working", "pr": null, "result": ""},
-    {"n": 20, "group": "should", "area": "all", "title": "None of this had tests",
-     "where": "src/tests/kits/package",
-     "problem": "The folder held only make_repo.cpp.",
-     "status": "partial", "pr": null, "result": "#1820 adds 10 download tests and a TLS stall test; #1821 adds a PackageKit unit-test suite. Parser and manager tests are coming."}
-  ],
-  "smaller": [
-    {"title": "RepositoryCache.cpp:148 parenthesis gives the wrong error code", "status": "fixed", "pr": 1821, "note": "The audit's claim that corrupt caches were kept because of it was wrong: they're kept either way."},
-    {"title": "Revisions parsed as octal or hex; empty revision accepted", "status": "fixed", "pr": 1821, "note": "1.2-010 is now 10."},
-    {"title": "A stale user cache makes every refresh download the whole list", "status": "fixed", "pr": 1821, "note": "Reproduced first."},
-    {"title": "FetchFileJob leaks a request per download", "status": "fixed", "pr": 1820, "note": ""},
-    {"title": "A server that hangs up without a status line counts as an empty download", "status": "fixed", "pr": 1820, "note": "Found while fixing."},
-    {"title": "\"No\" accepted only in lowercase", "status": "working", "pr": null, "note": ""},
-    {"title": "A failed add-repo refresh leaves a half-added repository", "status": "working", "pr": null, "note": ""},
-    {"title": "Two pkgman runs share one .tmp file for the auto-installed list", "status": "working", "pr": null, "note": ""},
-    {"title": "Dead BAbortedByUserException catch in pkgman.cpp", "status": "working", "pr": null, "note": ""},
-    {"title": "A parser handler isn't freed when it reports an error", "status": "working", "pr": null, "note": ""},
-    {"title": "A dependency with a version but no operator becomes <", "status": "working", "pr": null, "note": ""},
-    {"title": "pkgman and the solver order pre-release versions differently (rc.1 vs rc1)", "status": "open", "pr": null, "note": "Confirmed real; changes version ordering, so it needs its own change."}
-  ]
+ "updated": "2026-12-22 15:58",
+ "base": "b2f4bd0324",
+ "summary": "An audit of pkgman and the package kit on RenkuOS/Source main found 20 problems plus 10 smaller ones. Four agents are fixing them, one area each, and each fix is shown failing with the old code and passing with the new code in a Renku VM before its PR is opened.",
+ "areas": [
+  {
+   "id": "dl",
+   "name": "Downloads and trust",
+   "state": "done",
+   "prs": [
+    1820
+   ],
+   "note": "All CI checks pass (builds and boot tests on x86_64, arm64, x86_gcc2h)."
+  },
+  {
+   "id": "parse",
+   "name": "Package-file parser",
+   "state": "working",
+   "prs": [],
+   "note": "Crafting malformed files and writing tests."
+  },
+  {
+   "id": "cli",
+   "name": "pkgman commands and manager",
+   "state": "working",
+   "prs": [],
+   "note": "Fixing prompts, options, transactions and cleanup."
+  },
+  {
+   "id": "solv",
+   "name": "Versions, solver and repository cache",
+   "state": "done",
+   "prs": [
+    1821
+   ],
+   "note": "Policy check and the arm64 and x86_gcc2h builds pass; x86_64 build running."
+  }
+ ],
+ "findings": [
+  {
+   "n": 1,
+   "group": "must",
+   "area": "parse",
+   "title": "A crafted old-format package crashes pkgman or the package daemon",
+   "where": "src/kits/package/hpkg/v1/ReaderImplBaseV1.cpp:809-833",
+   "problem": "The version 1 reader never checks a field's type, so a number in the package-name field is used as a memory address.",
+   "status": "working",
+   "pr": null,
+   "result": ""
+  },
+  {
+   "n": 2,
+   "group": "must",
+   "area": "parse",
+   "title": "The old-format reader reads past its buffer",
+   "where": "src/kits/package/hpkg/v1/PackageReaderImplV1.cpp:467-471",
+   "problem": "The strings length is never checked against the section length; a 1 KB file makes it copy from 256 MB past the buffer.",
+   "status": "working",
+   "pr": null,
+   "result": ""
+  },
+  {
+   "n": 3,
+   "group": "must",
+   "area": "dl",
+   "title": "An https download can be redirected to plain http",
+   "where": "src/kits/network/libnetservices/HttpRequest.cpp:538-553",
+   "problem": "Nothing in a repository is signed, so all trust rests on TLS. A redirect to http switched TLS off and anyone on the network could serve their own packages.",
+   "status": "fixed",
+   "pr": 1820,
+   "result": "A download that starts on https and ends anywhere else is refused and discarded. Tested by hand in the VM."
+  },
+  {
+   "n": 4,
+   "group": "must",
+   "area": "dl",
+   "title": "A server error makes pkgman retry forever",
+   "where": "src/kits/package/FetchFileJob.cpp:144-154, 190-201",
+   "problem": "Most 4xx/5xx answers were retried with no limit and no pause, appending each error page to the file.",
+   "status": "fixed",
+   "pr": 1820,
+   "result": "Old: 5,109 requests in 12 s until the VM ran out of ports. New: one request, a clean error. HTTP errors are never retried; dropped connections are resumed at most 5 times, 1 s apart."
+  },
+  {
+   "n": 5,
+   "group": "must",
+   "area": "cli",
+   "title": "Prompts hang when stdin isn't a terminal; add-repo has no -y",
+   "where": "src/bin/pkgman/DecisionProvider.cpp:30-46",
+   "problem": "Over ssh, \"overwrite? [yes/no]\" waited forever on an open pipe.",
+   "status": "working",
+   "pr": null,
+   "result": ""
+  },
+  {
+   "n": 6,
+   "group": "must",
+   "area": "parse",
+   "title": "A 40 KB file can make pkgman allocate gigabytes",
+   "where": "src/kits/package/hpkg/ReaderImplBase.cpp:1136-1186",
+   "problem": "Attribute nesting has no depth limit; each 3-byte level allocates a handler.",
+   "status": "working",
+   "pr": null,
+   "result": ""
+  },
+  {
+   "n": 7,
+   "group": "must",
+   "area": "cli",
+   "title": "Failed installs leave a full copy of every download behind",
+   "where": "src/kits/package/manager/PackageManager.cpp:1083",
+   "problem": "Transaction folders are never removed on failure, and each retry copies the old downloads again.",
+   "status": "working",
+   "pr": null,
+   "result": ""
+  },
+  {
+   "n": 8,
+   "group": "must",
+   "area": "dl",
+   "title": "A resumed download is corrupted when the server ignores the byte range",
+   "where": "src/kits/package/FetchFileJob.cpp:121-128",
+   "problem": "A full 200 answer was appended after the partial file.",
+   "status": "fixed",
+   "pr": 1820,
+   "result": "Old gave 15,000 bytes for a 10,000-byte file. New starts over on a 200 and rejects a wrong 206 range. Automated test."
+  },
+  {
+   "n": 9,
+   "group": "must",
+   "area": "cli",
+   "title": "A package with no checksum is installed unchecked",
+   "where": "src/kits/package/DownloadFileRequest.cpp:66-67",
+   "problem": "An empty checksum skipped the check entirely.",
+   "status": "working",
+   "pr": null,
+   "result": ""
+  },
+  {
+   "n": 10,
+   "group": "must",
+   "area": "dl",
+   "title": "An unfollowed redirect counts as a finished download",
+   "where": "src/kits/network/libnetservices/HttpRequest.cpp:516-520",
+   "problem": "Worse than the audit thought: the 307 constant was really 306 and 308 didn't exist, so neither was followed and the \"moved\" page was saved as the package.",
+   "status": "fixed",
+   "pr": 1820,
+   "result": "307 and 308 are followed; any other unfollowed 3xx is an error. Automated tests for 300, 307, 308."
+  },
+  {
+   "n": 11,
+   "group": "must",
+   "area": "dl",
+   "title": "A TLS handshake that never finishes hangs pkgman",
+   "where": "src/kits/network/libnetapi/SecureSocket.cpp:631-639",
+   "problem": "The handshake loop retried forever after the read timeout.",
+   "status": "fixed",
+   "pr": 1820,
+   "result": "Confirmed first: the old code was still hanging at 180 s. New fails at the 60 s timeout. Automated test."
+  },
+  {
+   "n": 12,
+   "group": "should",
+   "area": "solv",
+   "title": "\"Not equal\" dependencies can never be satisfied",
+   "where": "src/libs/libsolv/ext/repo_haiku.cpp:88-89",
+   "problem": "!= mapped to no libsolv flags, which matches nothing.",
+   "status": "fixed",
+   "pr": 1821,
+   "result": "Old: \"Operation not supported\". New installs when another version is available, gives a clear error otherwise, and enforces conflicts that were ignored."
+  },
+  {
+   "n": 13,
+   "group": "should",
+   "area": "solv",
+   "title": "Large revision numbers sort wrong",
+   "where": "src/kits/package/PackageVersion.cpp:120",
+   "problem": "A subtraction overflowed past 2^31.",
+   "status": "fixed",
+   "pr": 1821,
+   "result": "Compared without subtracting. Unit test."
+  },
+  {
+   "n": 14,
+   "group": "should",
+   "area": "cli",
+   "title": "pkgman drop-repo -y is a usage error",
+   "where": "src/bin/pkgman/command_drop_repo.cpp:56",
+   "problem": "The short option string was \"hu\".",
+   "status": "working",
+   "pr": null,
+   "result": ""
+  },
+  {
+   "n": 15,
+   "group": "should",
+   "area": "cli",
+   "title": "After a rename, autoremove can delete a package you installed",
+   "where": "src/kits/package/manager/PackageManager.cpp:1480-1503",
+   "problem": "A replacing package was marked auto-installed.",
+   "status": "working",
+   "pr": null,
+   "result": ""
+  },
+  {
+   "n": 16,
+   "group": "should",
+   "area": "solv",
+   "title": "A refresh can report success while keeping the old list",
+   "where": "src/kits/package/RefreshRepositoryRequest.cpp:111-120",
+   "problem": "The download step's error was thrown away.",
+   "status": "fixed",
+   "pr": 1821,
+   "result": "The error now fails the request. Old exited 0; new reports the real error."
+  },
+  {
+   "n": 17,
+   "group": "should",
+   "area": "cli",
+   "title": "pkgman cleanup hides errors and can exit 0 on failure",
+   "where": "src/bin/pkgman/command_cleanup.cpp:97-109",
+   "problem": "Error text was never printed and a raw status_t was used as the exit code.",
+   "status": "working",
+   "pr": null,
+   "result": ""
+  },
+  {
+   "n": 18,
+   "group": "should",
+   "area": "cli",
+   "title": "A lost daemon during commit becomes \"General system error\"",
+   "where": "src/kits/package/DaemonClient.cpp:142",
+   "problem": "SendMessage's result was ignored.",
+   "status": "working",
+   "pr": null,
+   "result": ""
+  },
+  {
+   "n": 19,
+   "group": "should",
+   "area": "parse",
+   "title": "Out of memory crashes the parser instead of returning an error",
+   "where": "headers/private/package/hpkg/ReaderImplBase.h:247",
+   "problem": "The handlers' operator new isn't declared noexcept, so NULL checks after it are dead code.",
+   "status": "working",
+   "pr": null,
+   "result": ""
+  },
+  {
+   "n": 20,
+   "group": "should",
+   "area": "all",
+   "title": "None of this had tests",
+   "where": "src/tests/kits/package",
+   "problem": "The folder held only make_repo.cpp.",
+   "status": "partial",
+   "pr": null,
+   "result": "#1820 adds 10 download tests and a TLS stall test; #1821 adds a PackageKit unit-test suite. Parser and manager tests are coming."
+  }
+ ],
+ "smaller": [
+  {
+   "title": "RepositoryCache.cpp:148 parenthesis gives the wrong error code",
+   "status": "fixed",
+   "pr": 1821,
+   "note": "The audit's claim that corrupt caches were kept because of it was wrong: they're kept either way."
+  },
+  {
+   "title": "Revisions parsed as octal or hex; empty revision accepted",
+   "status": "fixed",
+   "pr": 1821,
+   "note": "1.2-010 is now 10."
+  },
+  {
+   "title": "A stale user cache makes every refresh download the whole list",
+   "status": "fixed",
+   "pr": 1821,
+   "note": "Reproduced first."
+  },
+  {
+   "title": "FetchFileJob leaks a request per download",
+   "status": "fixed",
+   "pr": 1820,
+   "note": ""
+  },
+  {
+   "title": "A server that hangs up without a status line counts as an empty download",
+   "status": "fixed",
+   "pr": 1820,
+   "note": "Found while fixing."
+  },
+  {
+   "title": "\"No\" accepted only in lowercase",
+   "status": "working",
+   "pr": null,
+   "note": ""
+  },
+  {
+   "title": "A failed add-repo refresh leaves a half-added repository",
+   "status": "working",
+   "pr": null,
+   "note": ""
+  },
+  {
+   "title": "Two pkgman runs share one .tmp file for the auto-installed list",
+   "status": "working",
+   "pr": null,
+   "note": ""
+  },
+  {
+   "title": "Dead BAbortedByUserException catch in pkgman.cpp",
+   "status": "working",
+   "pr": null,
+   "note": ""
+  },
+  {
+   "title": "A parser handler isn't freed when it reports an error",
+   "status": "working",
+   "pr": null,
+   "note": ""
+  },
+  {
+   "title": "A dependency with a version but no operator becomes <",
+   "status": "working",
+   "pr": null,
+   "note": ""
+  },
+  {
+   "title": "pkgman and the solver order pre-release versions differently (rc.1 vs rc1)",
+   "status": "open",
+   "pr": null,
+   "note": "Confirmed real; changes version ordering, so it needs its own change."
+  }
+ ],
+ "pr_titles": {
+  "1820": "pkgman downloads: refuse https downgrades, stop endless retries, fix resume and redirects",
+  "1821": "package kit: fix != dependencies, revision compare/parse, refresh and cache lookup"
+ }
 }
