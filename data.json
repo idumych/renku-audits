@@ -48,7 +48,7 @@
    "prs": [
     1829
    ],
-   "note": "Fixes 6, 7, 11 and 13 from the second audit. Ready for review. A cut-short commit that updates the haiku package itself is fixed in #1924."
+   "note": "Merged 2026-12-23 after an approving review. Fixes 6, 7, 11 and 13 from the second audit. A cut-short commit that updates the haiku package itself is fixed in #1924."
   },
   {
    "id": "parse2",
@@ -687,7 +687,7 @@
   }
  ],
  "audit2_note": "A second audit read the fixed tree (main plus the first fix PRs and #1815) and the parts the first audit skipped: the package daemon, repository info parsing and the file-content readers. 10 of its 20 findings were in the new fixes or how they interact; 10 were older code. The regressions were fixed on their own PR branches, items 3-7, 11, 13, 15 and 16 in #1829 and #1830, and the rest in round 3 (#1920, #1923, #1924). The test PRs all add lines at the same place in src/tests/kits/package/Jamfile, so each one merged after the first needs a one-line fix.",
- "review_note": "Every fix was reviewed on a merged tree by a reviewer that didn't write it, and its findings were fixed before the PR was opened or updated. Round 3's review caught an incomplete pre-release fix (32 version pairs still disagreed; now 0), two error paths in the boot-safe commit that could still undo a finished commit, and a clash between #1923 and #1924, now stacked so the combined code was tested together.",
+ "review_note": "Every fix was reviewed on a merged tree by a reviewer that didn't write it, and its findings were fixed before the PR was opened or updated. Round 3's review caught an incomplete pre-release fix (32 version pairs still disagreed; now 0), two error paths in the boot-safe commit that could still undo a finished commit, and a clash between #1923 and #1924, now stacked so the combined code was tested together. A final check merged all 17 PRs on current main and built every touched target and test: everything builds; libpackage, packagefs and libsolv agree on version order (0 of 5 million random versions differ). It led to three more small fixes: #1924 keeps an old package it couldn't move as inactive instead of forgetting it, #1823 flushes the prompt before waiting for an answer, and #1931 starts an error on its own line after a download line.",
  "review": [
   {
    "id": "A",
