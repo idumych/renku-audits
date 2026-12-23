@@ -77,10 +77,11 @@
    "prs": [
     1923,
     1924,
-    1926
+    1926,
+    1937
    ],
    "state": "done",
-   "note": "First boot only from the daemon and a rollback that keeps the old state (items 12, 14); a cut-short haiku update now always leaves a bootable state. Stacked on #1829 (#1924 also on #1923). #1926 (on #1924) runs the pre-uninstall scripts of packages replaced by a same-name file before that file moves."
+   "note": "First boot only from the daemon and a rollback that keeps the old state (items 12, 14); a cut-short haiku update now always leaves a bootable state. Stacked on #1829 (#1924 also on #1923). #1926 (on #1924) runs the pre-uninstall scripts of packages replaced by a same-name file before that file moves. #1937 (follow-up to #1829's review): a package queued twice before a reboot now runs its post-install script once."
   },
   {
    "id": "speed",
@@ -442,7 +443,8 @@
   "1925": "packagefs: compare versions like the solver",
   "1926": "package_daemon: run replaced packages' pre-uninstall scripts first",
   "1931": "pkgman: show progress lines live when stdout is a pipe",
-  "1932": "libnetservices: give up on the first address sooner when there is another"
+  "1932": "libnetservices: give up on the first address sooner when there is another",
+  "1937": "package_daemon: run a twice-queued post-install script once"
  },
  "audit2": [
   {
