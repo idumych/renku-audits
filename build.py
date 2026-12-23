@@ -63,7 +63,10 @@ for f in d.get("review", []):
       <div class="body"><p class="where">In {src}</p><p>{e(f["problem"])}</p><p class="res">{("Fixed: " + e(f["result"])) if f.get("result") else "Fix: " + e(f["fix"])}</p></div></div>''')
 
 page = T
-for k, v in {"summary": e(d["summary"]), "base": e(d["base"]), "updated": e(d["updated"]), "stats": stats_html,
+iv = d.get("interview")
+interview_html = (f'''<section class="interview"><p class="kicker">{e(iv["kicker"])}</p><h2>{e(iv["headline"])}</h2>
+<p class="standfirst">{e(iv["standfirst"])}</p>''' + "".join(f'<p class="q">{e(q)}</p><p class="a">{e(a)}</p>' for q, a in iv["qa"]) + f'<p class="byline">{e(iv["byline"])}</p></section>') if iv else ""
+for k, v in {"interview": interview_html, "summary": e(d["summary"]), "base": e(d["base"]), "updated": e(d["updated"]), "stats": stats_html,
              "areas": areas_html, "filters": filters_html, "findings": "\n".join(out), "smaller": smaller_html, "audit2": "\n".join(a2), "audit2_note": e(d.get("audit2_note", "")), "review": "\n".join(rv), "review_note": e(d.get("review_note", ""))}.items():
     page = page.replace("{" + k + "}", v)
 (here / "index.html").write_text(page)

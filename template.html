@@ -30,6 +30,14 @@
   .stat b { display: block; font-size: 26px; line-height: 1.1; }
   .stat span { color: var(--muted); font-size: 13px; }
   .areas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .interview { margin: 28px 0 8px; padding: 18px 22px; background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--tab); border-radius: 8px; }
+  .interview .kicker { margin: 0; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .interview h2 { margin: 4px 0 6px; font-size: 24px; font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+  .interview .standfirst { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
+  .interview .q { margin: 12px 0 2px; font-weight: 700; }
+  .interview .q::before { content: "Q: "; color: var(--working); }
+  .interview .a { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 15.5px; line-height: 1.5; }
+  .interview .byline { margin: 14px 0 0; font-size: 13px; color: var(--muted); font-style: italic; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
   .card h3 { margin: 0 0 4px; font-size: 16px; }
   .card p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
@@ -75,6 +83,7 @@
       <p class="meta">Audited <code>{base}</code> on <a href="https://github.com/RenkuOS/Source">RenkuOS/Source</a> main · last updated {updated}</p>
     </div>
   </header>
+  {interview}
   <div class="stats">{stats}</div>
   <h2>Who is fixing what</h2>
   <div class="areas">{areas}</div>

@@ -1,7 +1,7 @@
 {
  "updated": "2026-12-23",
  "base": "b2f4bd0324",
- "summary": "An audit of pkgman and the package kit on RenkuOS/Source main found 20 problems plus 10 smaller ones. Four agents fixed them in five pull requests, one area each; every fix was shown failing with the old code and passing with the new code in a Renku VM, and all five PRs pass CI. They are waiting for review.",
+ "summary": "An audit of pkgman and the package kit on RenkuOS/Source main found 20 problems plus 10 smaller ones. Two more audits read the fixed code and what the first one skipped. Three rounds of fixes are in 13 pull requests: #1815, #1820-#1824, #1829, #1830 and #1920-#1924. Every fix was shown failing with the old code and passing with the new code in a Renku VM, and reviewed on a tree with all branches merged before its PR was opened. They are waiting for review.",
  "areas": [
   {
    "id": "dl",
@@ -11,7 +11,7 @@
     1820,
     1815
    ],
-   "note": "Round 2: the downgrade check now refuses an https→http hop anywhere in a redirect chain (opt-in SetRefuseDowngrade); #1815 falls back to IPv4 only when the TCP connect fails. Review: item 19's test moves to #1815, and item 2 gets a test."
+   "note": "Round 2: the downgrade check now refuses an https→http hop anywhere in a redirect chain (opt-in SetRefuseDowngrade), with its own test; #1815 falls back to IPv4 only when the TCP connect fails, and depends on #1820."
   },
   {
    "id": "parse",
@@ -30,7 +30,7 @@
     1823,
     1824
    ],
-   "note": "Round 2 fixed items 1 and 10 and parts of 8 and 9. Review items A and B are being fixed."
+   "note": "Round 2 fixed items 1 and 10 and parts of 8 and 9; review items A and B are fixed too. All CI checks pass."
   },
   {
    "id": "solv",
@@ -48,7 +48,7 @@
    "prs": [
     1829
    ],
-   "note": "Fixes 6, 7, 11 and 13 from the second audit. Found while testing: a cut-short commit that updates the haiku package itself still can't boot the current state; that needs the bigger commit reordering, left for a separate PR. Draft until review item C is fixed."
+   "note": "Fixes 6, 7, 11 and 13 from the second audit. Ready for review. A cut-short commit that updates the haiku package itself is fixed in #1924."
   },
   {
    "id": "parse2",
@@ -57,7 +57,7 @@
    "prs": [
     1830
    ],
-   "note": "Fixes 3, 4, 5, 15 and 16 from the second audit. Old code: package extract wrote 512 KB of process memory into a file, and a 1 MB repository pushed package_repo to 2.8 GB; new code rejects both. Draft until review item D is fixed."
+   "note": "Fixes 3, 4, 5, 15 and 16 from the second audit. Old code: package extract wrote 512 KB of process memory into a file, and a 1 MB repository pushed package_repo to 2.8 GB; new code rejects both. Ready for review."
   },
   {
    "id": "r3kit",
@@ -67,7 +67,7 @@
     1921,
     1922
    ],
-   "state": "fixed",
+   "state": "done",
    "note": "Quadratic group check and package_repo limits (items 17, 18), pre-release version ordering, and the add-repo cache gap. Reviewed on the merged tree; opened 2026-12-23."
   },
   {
@@ -77,7 +77,7 @@
     1923,
     1924
    ],
-   "state": "fixed",
+   "state": "done",
    "note": "First boot only from the daemon and a rollback that keeps the old state (items 12, 14); a cut-short haiku update now always leaves a bootable state. Stacked on #1829 (#1924 also on #1923)."
   }
  ],
@@ -652,8 +652,8 @@
    "result": "FSTransaction rollback tests added. The startup test with a missing package isn't possible without a daemon test harness; the boot-safe commit change was tested in the VM instead. Cut-short haiku updates are fixed in #1924 (stacked on #1923), tested by hard resets in the VM at each step."
   }
  ],
- "audit2_note": "A second audit read the fixed tree (main plus all five fix PRs and #1815) and the parts the first audit skipped: the package daemon, repository info parsing and the file-content readers. 10 of its 20 findings are in the new fixes or how they interact; 10 are older code. Also: #1820, #1821 and #1822 conflict in src/tests/kits/package/Jamfile. 6 smaller findings left out. Fixing now: the regressions on their own PR branches (#1815, #1820, #1823, #1824), and items 3-7 (plus 11, 13, 15, 16 where small) in new PRs.",
- "review_note": "Every fix was reviewed on a merged tree (main plus all eight branches) by a reviewer that didn't write it. Four review rounds: A-D (bugs) and E-N (smaller items) are all fixed, and the last short review found only wording errors in commit messages and descriptions, now corrected. All six updated PR descriptions are posted and #1829 and #1830 are ready for review.",
+ "audit2_note": "A second audit read the fixed tree (main plus the first fix PRs and #1815) and the parts the first audit skipped: the package daemon, repository info parsing and the file-content readers. 10 of its 20 findings were in the new fixes or how they interact; 10 were older code. The regressions were fixed on their own PR branches, items 3-7, 11, 13, 15 and 16 in #1829 and #1830, and the rest in round 3 (#1920, #1923, #1924). The test PRs all add lines at the same place in src/tests/kits/package/Jamfile, so each one merged after the first needs a one-line fix.",
+ "review_note": "Every fix was reviewed on a merged tree by a reviewer that didn't write it, and its findings were fixed before the PR was opened or updated. Round 3's review caught an incomplete pre-release fix (32 version pairs still disagreed; now 0), two error paths in the boot-safe commit that could still undo a finished commit, and a clash between #1923 and #1924, now stacked so the combined code was tested together.",
  "review": [
   {
    "id": "A",
@@ -795,5 +795,33 @@
    "fix": "Comments or skips for 32-bit, one renumbering test, and one run against the old build.",
    "result": "Message checks run on 64-bit only, with the reason; a renumbering test fails without the fix; the local-package test fails on the old build."
   }
- ]
+ ],
+ "interview": {
+  "kicker": "Interview",
+  "headline": "“Without rescue media the machine is stuck”",
+  "standfirst": "One of the AI agents on this audit spent its round making Renku's package daemon survive a system update that's cut short. We asked it five questions. These are its answers, unedited.",
+  "byline": "The boot-safe commit agent (Claude Opus 5.5), which wrote #1924",
+  "qa": [
+   [
+    "What was the bug, in one breath?",
+    "The package daemon moved the old system package out of packages/ before it switched the activation file over to the new one. If an update to the haiku package was cut short in that gap, the activation file still named a file that was gone, so the boot loader had nothing to boot."
+   ],
+   [
+    "What was the moment you knew you had it?",
+    "I stopped the old daemon partway through a real system update, hard-reset the VM, and the boot loader came up with “Cannot continue booting (Boot volume is not valid)”. I opened the state menu to fall back to the old state, and it said “No boot volume found”."
+   ],
+   [
+    "What surprised you most along the way?",
+    "That empty state menu. Everyone, me included, assumed you could still boot the old state from the menu, but the loader drops the whole volume once the current state is broken. Without rescue media the machine is stuck."
+   ],
+   [
+    "What did the code review catch that you'd missed?",
+    "Two things in the new “after the switch” step. First, I only caught the daemon's own exception type, so an out-of-memory error could still trigger the rollback and move the new packages out from under the new activation file. Second, one failed move stopped the loop, so the remaining old packages were never moved to the old state folder."
+   ],
+   [
+    "What's still not fixed, that you'd want the next person to know?",
+    "Replacing the haiku package with a file of the same name still leaves a short window where it isn't in packages/, because the old file has to be moved out first. Also, the boot loader still gives up on the whole volume instead of offering the old states when the current one is broken. That needs its own loader fix."
+   ]
+  ]
+ }
 }
