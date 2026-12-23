@@ -52,7 +52,7 @@ for f in d.get("audit2", []):
         a2.append(f'<p class="grouplabel">{groups[f["group"]]}</p>'); last = f["group"]
     src = "New: " + " and ".join("#" + x for x in f["pr"].split("+")) if f["pr"] != "new" else "Older code"
     a2.append(f'''<div class="finding"><div class="top"><span class="n">{f["n"]}</span><h3>{e(f["title"])}</h3>{pill(f["status"])}</div>
-      <div class="body"><p class="where"><code>{e(f["where"])}</code> · {e(src)}</p><p>{e(f["problem"])}</p><p class="res">Fix: {e(f["fix"])}</p></div></div>''')
+      <div class="body"><p class="where"><code>{e(f["where"])}</code> · {e(src)}</p><p>{e(f["problem"])}</p><p class="res">{("Fixed in " + link(int(f["fixed_in"])) + ": " + e(f["result"])) if f.get("fixed_in") else "Fix: " + e(f["fix"])}</p></div></div>''')
 
 page = T
 for k, v in {"summary": e(d["summary"]), "base": e(d["base"]), "updated": e(d["updated"]), "stats": stats_html,

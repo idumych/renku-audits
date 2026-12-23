@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22 17:45",
+ "updated": "2026-12-22 18:20",
  "base": "b2f4bd0324",
  "summary": "An audit of pkgman and the package kit on RenkuOS/Source main found 20 problems plus 10 smaller ones. Four agents fixed them in five pull requests, one area each; every fix was shown failing with the old code and passing with the new code in a Renku VM, and all five PRs pass CI. They are waiting for review.",
  "areas": [
@@ -8,9 +8,10 @@
    "name": "Downloads and trust",
    "state": "done",
    "prs": [
-    1820
+    1820,
+    1815
    ],
-   "note": "All CI checks pass (builds and boot tests on x86_64, arm64, x86_gcc2h)."
+   "note": "Round 2: the downgrade check now refuses an https→http hop anywhere in a redirect chain (opt-in SetRefuseDowngrade); #1815 falls back to IPv4 only when the TCP connect fails."
   },
   {
    "id": "parse",
@@ -39,6 +40,15 @@
     1821
    ],
    "note": "Policy check and builds pass."
+  },
+  {
+   "id": "daemon",
+   "name": "Package daemon (round 2)",
+   "state": "done",
+   "prs": [
+    1829
+   ],
+   "note": "Fixes 6, 7, 11 and 13 from the second audit. Found while testing: a cut-short commit that updates the haiku package itself still can't boot the current state; that needs the bigger commit reordering, left for a separate PR."
   }
  ],
  "findings": [
@@ -348,7 +358,9 @@
   "1821": "package kit: fix != dependencies, revision compare/parse, refresh and cache lookup",
   "1822": "package: harden the hpkg readers against malformed files",
   "1823": "pkgman: prompts without a terminal, -y options, add-repo and cleanup errors",
-  "1824": "libpackage: clean up failed transactions, refuse unchecked packages, keep renamed packages explicit"
+  "1824": "libpackage: clean up failed transactions, refuse unchecked packages, keep renamed packages explicit",
+  "1815": "libnetservices: fall back to IPv4 when the IPv6 connect fails",
+  "1829": "package_daemon: survive a cut-short commit, run queued post-install scripts"
  },
  "audit2": [
   {
@@ -369,7 +381,9 @@
    "where": "src/kits/package/FetchFileJob.cpp:298-304",
    "problem": "Only the final URL is checked, so an attacker on the http hop can redirect back to https on a host they control.",
    "fix": "Record a downgrade in BHttpRequest's redirect step and check that flag.",
-   "status": "working"
+   "status": "fixed",
+   "result": "A redirect from an https hop to http now ends the request before anything is sent over http. Tested by hand with a trusted test CA: https→http→https saved the file before, refused now.",
+   "fixed_in": "1820"
   },
   {
    "n": 3,
@@ -409,7 +423,9 @@
    "where": "src/servers/package/Volume.cpp:1140-1152",
    "problem": "After a crash mid-commit the daemon marks the new packages inactive (only a warning); the next commit writes an activation list without them.",
    "fix": "Treat a missing listed package as an error so the daemon falls back like packagefs does.",
-   "status": "working"
+   "status": "fixed",
+   "result": "A listed package missing from packages/ now makes the daemon fall back to all packages, like packagefs. Reproduced with a hand-made cut-short commit: before, the next install dropped the package; after, it stays.",
+   "fixed_in": "1829"
   },
   {
    "n": 7,
@@ -419,7 +435,9 @@
    "where": "src/servers/package/Volume.cpp:1237 (_RunQueuedScripts)",
    "problem": "Nothing calls it, so scripts of every package updated together with the system are never run.",
    "fix": "Call it once the daemon's state matches what booted; give the links unique names.",
-   "status": "working"
+   "status": "fixed",
+   "result": "Queued scripts now run once at the next boot (when the booted state is the latest) and links get unique names. Reproduced first; two same-named scripts both ran once.",
+   "fixed_in": "1829"
   },
   {
    "n": 8,
@@ -459,7 +477,9 @@
    "where": "src/servers/package/CommitTransactionHandler.cpp:1867-1890",
    "problem": "A full disk renames a truncated list into place; after power loss the old state can be unbootable.",
    "fix": "Treat a short write as an error and Sync() before renaming.",
-   "status": "working"
+   "status": "fixed",
+   "result": "A short write is an error, and the file is synced before the rename. Not tested with a full disk or a power cut.",
+   "fixed_in": "1829"
   },
   {
    "n": 12,
@@ -479,7 +499,9 @@
    "where": "src/servers/package/FSTransaction.cpp:197-216",
    "problem": "After erase() the loop still runs to the old count, on every writable-file install.",
    "fix": "Loop to the current size.",
-   "status": "working"
+   "status": "fixed",
+   "result": "Loop bound fixed. Not exercised at runtime.",
+   "fixed_in": "1829"
   },
   {
    "n": 14,
@@ -539,7 +561,9 @@
    "where": "src/kits/network/libnetservices/HttpRequest.cpp:653-735",
    "problem": "A stalled dual-stack server now costs 60 s on IPv6 and 60 s more on IPv4.",
    "fix": "Fall back only on connect-phase errors.",
-   "status": "working"
+   "status": "fixed",
+   "result": "#1815 now falls back only when the TCP connect fails. A stalled dual-stack TLS server: 120 s before, 60 s after; regression test in #1820.",
+   "fixed_in": "1815"
   },
   {
    "n": 20,
