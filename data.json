@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22 15:58",
+ "updated": "2026-12-22 16:20",
  "base": "b2f4bd0324",
  "summary": "An audit of pkgman and the package kit on RenkuOS/Source main found 20 problems plus 10 smaller ones. Four agents are fixing them, one area each, and each fix is shown failing with the old code and passing with the new code in a Renku VM before its PR is opened.",
  "areas": [
@@ -15,9 +15,11 @@
   {
    "id": "parse",
    "name": "Package-file parser",
-   "state": "working",
-   "prs": [],
-   "note": "Crafting malformed files and writing tests."
+   "state": "done",
+   "prs": [
+    1822
+   ],
+   "note": "All CI checks pass (builds and boot tests on x86_64, arm64, x86_gcc2h). package list output is byte-identical for all 116 real packages in the VM."
   },
   {
    "id": "cli",
@@ -33,7 +35,7 @@
    "prs": [
     1821
    ],
-   "note": "Policy check and the arm64 and x86_gcc2h builds pass; x86_64 build running."
+   "note": "Policy check and builds pass."
   }
  ],
  "findings": [
@@ -44,9 +46,9 @@
    "title": "A crafted old-format package crashes pkgman or the package daemon",
    "where": "src/kits/package/hpkg/v1/ReaderImplBaseV1.cpp:809-833",
    "problem": "The version 1 reader never checks a field's type, so a number in the package-name field is used as a memory address.",
-   "status": "working",
-   "pr": null,
-   "result": ""
+   "status": "fixed",
+   "pr": 1822,
+   "result": "Version 1 reading removed from BPackageInfo (pkgman, the daemon and HaikuDepot never need it), and the V1 reader itself now checks each field's type, since the package tool still uses it. Old: general protection fault. New: clean error."
   },
   {
    "n": 2,
@@ -55,9 +57,9 @@
    "title": "The old-format reader reads past its buffer",
    "where": "src/kits/package/hpkg/v1/PackageReaderImplV1.cpp:467-471",
    "problem": "The strings length is never checked against the section length; a 1 KB file makes it copy from 256 MB past the buffer.",
-   "status": "working",
-   "pr": null,
-   "result": ""
+   "status": "fixed",
+   "pr": 1822,
+   "result": "The strings length is checked like the TOC's already was. Old: segment violation. New: clean error."
   },
   {
    "n": 3,
@@ -99,9 +101,9 @@
    "title": "A 40 KB file can make pkgman allocate gigabytes",
    "where": "src/kits/package/hpkg/ReaderImplBase.cpp:1136-1186",
    "problem": "Attribute nesting has no depth limit; each 3-byte level allocates a handler.",
-   "status": "working",
-   "pr": null,
-   "result": ""
+   "status": "fixed",
+   "pr": 1822,
+   "result": "Nesting is capped at 1024 levels (a full-length path needs at most 512). Old pkgman reached 1.7 GB on an 84 KB file; new rejects it in under a second."
   },
   {
    "n": 7,
@@ -242,9 +244,9 @@
    "title": "Out of memory crashes the parser instead of returning an error",
    "where": "headers/private/package/hpkg/ReaderImplBase.h:247",
    "problem": "The handlers' operator new isn't declared noexcept, so NULL checks after it are dead code.",
-   "status": "working",
-   "pr": null,
-   "result": ""
+   "status": "fixed",
+   "pr": 1822,
+   "result": "Declared throw(), so the NULL checks work. Built for libpackage, packagefs (kernel) and gcc2; not exercised at runtime."
   },
   {
    "n": 20,
@@ -255,7 +257,7 @@
    "problem": "The folder held only make_repo.cpp.",
    "status": "partial",
    "pr": null,
-   "result": "#1820 adds 10 download tests and a TLS stall test; #1821 adds a PackageKit unit-test suite. Parser and manager tests are coming."
+   "result": "#1820 adds 10 download tests and a TLS stall test; #1821 adds a PackageKit unit-test suite; #1822 adds a malformed-file reader test (10 checks). Manager tests are coming."
   }
  ],
  "smaller": [
@@ -315,15 +317,15 @@
   },
   {
    "title": "A parser handler isn't freed when it reports an error",
-   "status": "working",
-   "pr": null,
-   "note": ""
+   "status": "fixed",
+   "pr": 1822,
+   "note": "Without it, an error trips BumpAllocator's debugger() check."
   },
   {
    "title": "A dependency with a version but no operator becomes <",
-   "status": "working",
-   "pr": null,
-   "note": ""
+   "status": "fixed",
+   "pr": 1822,
+   "note": "Fixed in the v2 reader; V1 dependencies are now only shown by package list."
   },
   {
    "title": "pkgman and the solver order pre-release versions differently (rc.1 vs rc1)",
@@ -334,6 +336,7 @@
  ],
  "pr_titles": {
   "1820": "pkgman downloads: refuse https downgrades, stop endless retries, fix resume and redirects",
-  "1821": "package kit: fix != dependencies, revision compare/parse, refresh and cache lookup"
+  "1821": "package kit: fix != dependencies, revision compare/parse, refresh and cache lookup",
+  "1822": "package: harden the hpkg readers against malformed files"
  }
 }
