@@ -89,9 +89,10 @@
    "state": "done",
    "prs": [
     1931,
-    1932
+    1932,
+    1942
    ],
-   "note": "A user saw installs sit 3-4 minutes after \"100%\" with no output. In the VM it was the network: every download waited 60 s on an IPv6 connect that hangs, then fell back to IPv4. #1932 (on #1815) gives the first address 5 s when another family exists: a 4-package install went from 313 s to 37 s, refresh from 61 s to 8 s. #1931 makes pkgman's lines reach pipes (front ends like Power Depot) as they're printed, and shows the package name while a download connects."
+   "note": "A user saw installs sit 3-4 minutes after \"100%\" with no output. In the VM it was the network: every download waited 60 s on an IPv6 connect that hangs, then fell back to IPv4. #1932 (on #1815) gives the first address 5 s when another family exists: a 4-package install went from 313 s to 37 s, refresh from 61 s to 8 s. #1931 makes pkgman's lines reach pipes (front ends like Power Depot) as they're printed, and shows the package name while a download connects. #1942 (on #1931) prints one line per package before applying changes, names repository downloads (\"HaikuPorts repository\" instead of repocache-2) and shows checksum lines by file name. #1820 now also keeps the progress bar right after a resumed download."
   }
  ],
  "findings": [
@@ -444,7 +445,8 @@
   "1926": "package_daemon: run replaced packages' pre-uninstall scripts first",
   "1931": "pkgman: show progress lines live when stdout is a pipe",
   "1932": "libnetservices: give up on the first address sooner when there is another",
-  "1937": "package_daemon: run a twice-queued post-install script once"
+  "1937": "package_daemon: run a twice-queued post-install script once",
+  "1942": "pkgman: list a transaction's packages, name downloads plainly"
  },
  "audit2": [
   {
