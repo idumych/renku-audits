@@ -65,10 +65,11 @@
    "prs": [
     1920,
     1921,
-    1922
+    1922,
+    1925
    ],
    "state": "done",
-   "note": "Quadratic group check and package_repo limits (items 17, 18), pre-release version ordering, and the add-repo cache gap. Reviewed on the merged tree; opened 2026-12-23."
+   "note": "Quadratic group check and package_repo limits (items 17, 18), pre-release version ordering, and the add-repo cache gap. Reviewed on the merged tree; opened 2026-12-23. packagefs's dependency matching now orders versions like the solver too (#1925)."
   },
   {
    "id": "r3daemon",
@@ -396,9 +397,9 @@
   },
   {
    "title": "packagefs compares versions on its own and can disagree with the solver",
-   "status": "working",
-   "pr": null,
-   "note": "In progress: making packagefs's dependency matching use the solver's version rules."
+   "status": "fixed",
+   "pr": 1925,
+   "note": "packagefs now orders versions like libsolv: 0 of 6,084 pairs disagree (34 before), and in the VM an app's unresolved package link now resolves; the other 374 links are unchanged. Review caught the revision being skipped for versions with no pre-release, fixed before the PR opened."
   },
   {
    "title": "A same-version reinstall still runs old pre-uninstall scripts too late (exit 127)",
@@ -408,9 +409,9 @@
   },
   {
    "title": "Out of memory while recording a script failure can undo a finished commit",
-   "status": "working",
+   "status": "fixed",
    "pr": null,
-   "note": "Older than these changes. In progress."
+   "note": "Not a real bug: nothing on that path can throw (issues are added with new(std::nothrow)). The wrong note was removed from #1924."
   }
  ],
  "pr_titles": {
@@ -426,7 +427,8 @@
   "1921": "package kit: compare versions like the solver",
   "1922": "package kit: refresh checks the cache it would replace",
   "1923": "package_daemon: first boot only from the daemon, keep the old state if a roll back fails",
-  "1924": "package_daemon: keep a bootable state on disk during a commit"
+  "1924": "package_daemon: keep a bootable state on disk during a commit",
+  "1925": "packagefs: compare versions like the solver"
  },
  "audit2": [
   {
