@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22 18:20",
+ "updated": "2026-12-22 19:10",
  "base": "b2f4bd0324",
  "summary": "An audit of pkgman and the package kit on RenkuOS/Source main found 20 problems plus 10 smaller ones. Four agents fixed them in five pull requests, one area each; every fix was shown failing with the old code and passing with the new code in a Renku VM, and all five PRs pass CI. They are waiting for review.",
  "areas": [
@@ -11,7 +11,7 @@
     1820,
     1815
    ],
-   "note": "Round 2: the downgrade check now refuses an https→http hop anywhere in a redirect chain (opt-in SetRefuseDowngrade); #1815 falls back to IPv4 only when the TCP connect fails."
+   "note": "Round 2: the downgrade check now refuses an https→http hop anywhere in a redirect chain (opt-in SetRefuseDowngrade); #1815 falls back to IPv4 only when the TCP connect fails. Review: item 19's test moves to #1815, and item 2 gets a test."
   },
   {
    "id": "parse",
@@ -25,12 +25,12 @@
   {
    "id": "cli",
    "name": "pkgman commands and manager",
-   "state": "done",
+   "state": "partial",
    "prs": [
     1823,
     1824
    ],
-   "note": "All CI checks pass on both. Each PR has its own test script: 6 of 7 and 4 of 6 checks fail on the nightly, all pass with the fix."
+   "note": "Round 2 fixed items 1 and 10 and parts of 8 and 9. Review items A and B are being fixed."
   },
   {
    "id": "solv",
@@ -44,11 +44,20 @@
   {
    "id": "daemon",
    "name": "Package daemon (round 2)",
-   "state": "done",
+   "state": "partial",
    "prs": [
     1829
    ],
-   "note": "Fixes 6, 7, 11 and 13 from the second audit. Found while testing: a cut-short commit that updates the haiku package itself still can't boot the current state; that needs the bigger commit reordering, left for a separate PR."
+   "note": "Fixes 6, 7, 11 and 13 from the second audit. Found while testing: a cut-short commit that updates the haiku package itself still can't boot the current state; that needs the bigger commit reordering, left for a separate PR. Draft until review item C is fixed."
+  },
+  {
+   "id": "parse2",
+   "name": "Extract and repository info (round 2)",
+   "state": "partial",
+   "prs": [
+    1830
+   ],
+   "note": "Fixes 3, 4, 5, 15 and 16 from the second audit. Old code: package extract wrote 512 KB of process memory into a file, and a 1 MB repository pushed package_repo to 2.8 GB; new code rejects both. Draft until review item D is fixed."
   }
  ],
  "findings": [
@@ -360,7 +369,8 @@
   "1823": "pkgman: prompts without a terminal, -y options, add-repo and cleanup errors",
   "1824": "libpackage: clean up failed transactions, refuse unchecked packages, keep renamed packages explicit",
   "1815": "libnetservices: fall back to IPv4 when the IPv6 connect fails",
-  "1829": "package_daemon: survive a cut-short commit, run queued post-install scripts"
+  "1829": "package_daemon: survive a cut-short commit, run queued post-install scripts",
+  "1830": "package, app: harden V1 data reading and repository info unflattening"
  },
  "audit2": [
   {
@@ -371,7 +381,9 @@
    "where": "src/bin/pkgman/DecisionProvider.cpp:61-68",
    "problem": "Over ssh without -t, a person is still on the other end of the pipe. Before, pkgman waited for them; now update, uninstall and cleanup go ahead after 1 s.",
    "fix": "On a timeout take \"no\"; keep the default only for real end of input.",
-   "status": "working"
+   "status": "fixed",
+   "fixed_in": "1823",
+   "result": "No answer within 1 s on a pipe now means \"no\"; end of input still takes the default. Tested: a slow pipe no longer uninstalls."
   },
   {
    "n": 2,
@@ -393,7 +405,9 @@
    "where": "src/kits/package/hpkg/v1/PackageDataReaderV1.cpp:334-347",
    "problem": "A compressed chunk's size is never capped at the chunk size, so ~136 KB is read into a 64 KB buffer.",
    "fix": "Reject a chunk larger than the chunk size.",
-   "status": "working"
+   "status": "fixed",
+   "fixed_in": "1830",
+   "result": "V1 chunks larger than the chunk size are rejected; real packages extract byte-identically."
   },
   {
    "n": 4,
@@ -403,7 +417,9 @@
    "where": "src/kits/package/hpkg/v1/PackageDataReaderV1.cpp:401-407",
    "problem": "Inline data is at most 8 bytes, but the reader trusts a size the file can set to 1 MB.",
    "fix": "Use the inline data's own size.",
-   "status": "working"
+   "status": "fixed",
+   "fixed_in": "1830",
+   "result": "The V1 inline reader uses the compressed size; extracted files match the originals."
   },
   {
    "n": 5,
@@ -413,7 +429,9 @@
    "where": "src/kits/package/hpkg/RepositoryReaderImpl.cpp:252-256",
    "problem": "Repository info is unflattened in any BMessage format; the kernel-message format nests with no depth limit and copies its data at every level.",
    "fix": "Accept only the native format the writer produces; cap nesting depth.",
-   "status": "working"
+   "status": "partial",
+   "fixed_in": "1830",
+   "result": "KMessage nesting is capped at 32 and repository info must be native format. Review D: the size check can be bypassed with the area flag; being fixed."
   },
   {
    "n": 6,
@@ -447,7 +465,9 @@
    "where": "src/kits/package/manager/PackageManager.cpp:1074-1100",
    "problem": "A 404 on package 40 of 40, or another tool committing first (BUSY), throws away the 39 finished downloads.",
    "fix": "Keep the folder for prepare-phase and BUSY/change-count failures; cleanup and the lock already handle it.",
-   "status": "working"
+   "status": "partial",
+   "fixed_in": "1824",
+   "result": "Finished downloads are kept and moved forward, so each exists once. Review A: copies of a local ./foo.hpkg still pile up; being fixed."
   },
   {
    "n": 9,
@@ -457,7 +477,9 @@
    "where": "src/bin/pkgman/command_add_repo.cpp:118-150",
    "problem": "With a name that also exists system-wide, the broken user config isn't removed and, with #1821, its empty cache now shadows the real one.",
    "fix": "Only treat the name as existing in the location being written.",
-   "status": "working"
+   "status": "partial",
+   "fixed_in": "1823",
+   "result": "add-repo -u is fixed. Review B: without -u, when a user repo has the same name, it refreshes the wrong config; being fixed."
   },
   {
    "n": 10,
@@ -467,7 +489,9 @@
    "where": "src/bin/pkgman/PackageManager.cpp:79, 112",
    "problem": "stdin is checked once; with two problems and one piped answer, the second read waits forever.",
    "fix": "Check before every read.",
-   "status": "working"
+   "status": "fixed",
+   "fixed_in": "1823",
+   "result": "Input is checked before every choice; the remaining problems are listed and pkgman exits 1."
   },
   {
    "n": 11,
@@ -521,7 +545,9 @@
    "where": "src/kits/package/RepositoryInfo.cpp:321-328",
    "problem": "architecture = 200 makes pkgman list-repos -v print through a wild pointer.",
    "fix": "Reject values past the enum.",
-   "status": "working"
+   "status": "fixed",
+   "fixed_in": "1830",
+   "result": "The architecture byte is range-checked."
   },
   {
    "n": 16,
@@ -531,7 +557,9 @@
    "where": "src/kits/app/Message.cpp:1480-1510",
    "problem": "A 1 MB repository info can make it reserve 4 GB before failing.",
    "fix": "Check sizes against the buffer before allocating.",
-   "status": "working"
+   "status": "partial",
+   "fixed_in": "1830",
+   "result": "The buffer Unflatten checks sizes first. Review D: skipped when the area flag is set without a real area; being fixed."
   },
   {
    "n": 17,
@@ -576,5 +604,98 @@
    "status": "open"
   }
  ],
- "audit2_note": "A second audit read the fixed tree (main plus all five fix PRs and #1815) and the parts the first audit skipped: the package daemon, repository info parsing and the file-content readers. 10 of its 20 findings are in the new fixes or how they interact; 10 are older code. Also: #1820, #1821 and #1822 conflict in src/tests/kits/package/Jamfile. 6 smaller findings left out. Fixing now: the regressions on their own PR branches (#1815, #1820, #1823, #1824), and items 3-7 (plus 11, 13, 15, 16 where small) in new PRs."
+ "audit2_note": "A second audit read the fixed tree (main plus all five fix PRs and #1815) and the parts the first audit skipped: the package daemon, repository info parsing and the file-content readers. 10 of its 20 findings are in the new fixes or how they interact; 10 are older code. Also: #1820, #1821 and #1822 conflict in src/tests/kits/package/Jamfile. 6 smaller findings left out. Fixing now: the regressions on their own PR branches (#1815, #1820, #1823, #1824), and items 3-7 (plus 11, 13, 15, 16 where small) in new PRs.",
+ "review_note": "Every fix is now reviewed on a merged tree (main plus all eight branches) by a reviewer that didn't write it, before it goes into a PR. The review of round 2 confirmed items 1, 2, 10 and 19 fixed, and found 4 new bugs to fix before sending (A-D) plus smaller items. #1829 and #1830 are drafts until it passes. All four authors are fixing their items; a fresh reviewer checks the result next.",
+ "review": [
+  {
+   "id": "A",
+   "group": "must",
+   "pr": "1824",
+   "status": "working",
+   "title": "Copies of a local package pile up after failed installs",
+   "problem": "pkgman install ./foo.hpkg bar, where bar's download fails, keeps one more full copy of foo each attempt: the folder isn't empty, and cloned local files are never reused.",
+   "fix": "Keep a failed transaction's folder only if it holds a finished download."
+  },
+  {
+   "id": "B",
+   "group": "must",
+   "pr": "1823",
+   "status": "working",
+   "title": "add-repo refreshes the user's copy, not the config it just wrote",
+   "problem": "Without -u, when a user repository has the same name, the refresh runs on the user's one. A broken new system config is then kept, or a good one deleted.",
+   "fix": "Refresh the config file that was just written."
+  },
+  {
+   "id": "C",
+   "group": "must",
+   "pr": "1829",
+   "status": "working",
+   "title": "A queued script that hangs reruns on every boot",
+   "problem": "Its link is removed only after it finishes. A script that never exits, runs pkgman or reboots blocks the daemon's job queue on every boot, so pkgman hangs too.",
+   "fix": "Remove the link before running the script."
+  },
+  {
+   "id": "D",
+   "group": "must",
+   "pr": "1830",
+   "status": "working",
+   "title": "The new Unflatten size check can be bypassed",
+   "problem": "It's skipped whenever the pass-by-area flag is set, but a header with the flag and no real area still reaches the large allocations.",
+   "fix": "Skip the check only when there really is an area."
+  },
+  {
+   "id": "E",
+   "group": "should",
+   "pr": "1829",
+   "status": "working",
+   "title": "Queued scripts and first-boot setup can both run on a cloned install",
+   "problem": "The Installer copies the queued links and also requests first-boot processing, so post-install scripts run twice.",
+   "fix": "When first-boot processing is requested, drop the queued links."
+  },
+  {
+   "id": "F",
+   "group": "should",
+   "pr": "1829",
+   "status": "working",
+   "title": "The new link name can throw after the commit is on disk",
+   "problem": "Out of memory there makes the daemon revert changes that are already applied.",
+   "fix": "Use the non-throwing name and skip the script if it's empty."
+  },
+  {
+   "id": "G",
+   "group": "should",
+   "pr": "1830",
+   "status": "working",
+   "title": "The \"1 GB\" test passes on the old code too",
+   "problem": "Both old outcomes satisfy error != B_OK, so it guards against nothing.",
+   "fix": "Expect exactly B_BAD_VALUE with a huge field count; add the area-flag case."
+  },
+  {
+   "id": "H",
+   "group": "should",
+   "pr": "1830",
+   "status": "working",
+   "title": "A repository file can still name a message area",
+   "problem": "A guessed area id can take over a pending message's area, losing that message.",
+   "fix": "Reject repository info with the pass-by-area flag."
+  },
+  {
+   "id": "I",
+   "group": "should",
+   "pr": "1815+1820",
+   "status": "working",
+   "title": "Item 19's test is in the wrong PR, and #1815's dependency isn't stated",
+   "problem": "The test sits in #1820, where it passes with or without the fix; #1815 only works on top of #1820's handshake timeout.",
+   "fix": "Move the test into #1815 and state the dependency in both PRs."
+  },
+  {
+   "id": "J",
+   "group": "should",
+   "pr": "1820",
+   "status": "working",
+   "title": "The https downgrade block has no automated test",
+   "problem": "Nothing would notice if the per-hop check were dropped later.",
+   "fix": "A TLS listener test that answers 302 to http://, or a note on why it can't be done."
+  }
+ ]
 }
