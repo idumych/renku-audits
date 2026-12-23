@@ -378,9 +378,9 @@
   },
   {
    "title": "A fresh add-repo always prints \"Failed to open repository file\"",
-   "status": "partial",
+   "status": "fixed",
    "pr": 1922,
-   "note": "Probably fixed by #1922; being confirmed in a VM now."
+   "note": "Fixed by #1922, confirmed in the VM: stock prints the error on every fresh add-repo (system and -u), #1922's library and the merged tree's print nothing."
   },
   {
    "title": "A refresh can skip writing the cache when a user and a system repository share a name",
