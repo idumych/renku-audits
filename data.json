@@ -58,6 +58,27 @@
     1830
    ],
    "note": "Fixes 3, 4, 5, 15 and 16 from the second audit. Old code: package extract wrote 512 KB of process memory into a file, and a 1 MB repository pushed package_repo to 2.8 GB; new code rejects both. Draft until review item D is fixed."
+  },
+  {
+   "id": "r3kit",
+   "name": "Package kit (round 3)",
+   "prs": [
+    1920,
+    1921,
+    1922
+   ],
+   "state": "fixed",
+   "note": "Quadratic group check and package_repo limits (items 17, 18), pre-release version ordering, and the add-repo cache gap. Reviewed on the merged tree; opened 2026-12-23."
+  },
+  {
+   "id": "r3daemon",
+   "name": "Package daemon (round 3)",
+   "prs": [
+    1923,
+    1924
+   ],
+   "state": "fixed",
+   "note": "First boot only from the daemon and a rollback that keeps the old state (items 12, 14); a cut-short haiku update now always leaves a bootable state. Stacked on #1829 (#1924 also on #1923)."
   }
  ],
  "findings": [
@@ -351,15 +372,27 @@
   },
   {
    "title": "pkgman and the solver order pre-release versions differently (rc.1 vs rc1)",
-   "status": "open",
-   "pr": null,
-   "note": "Confirmed real; changes version ordering, so it needs its own change."
+   "status": "fixed",
+   "pr": 1921,
+   "note": "pkgman now compares versions exactly as the solver does; a 5,329-pair VM test went from 122 disagreements to 0. packagefs's own comparison is a separate follow-up."
   },
   {
    "title": "A fresh add-repo always prints \"Failed to open repository file\"",
-   "status": "open",
-   "pr": null,
-   "note": "Found while testing; not fixed."
+   "status": "partial",
+   "pr": 1922,
+   "note": "Probably fixed by #1922: the refresh no longer opens the not-yet-written cache by name, which is what printed this. Not yet confirmed in a VM."
+  },
+  {
+   "title": "A refresh can skip writing the cache when a user and a system repository share a name",
+   "status": "fixed",
+   "pr": 1922,
+   "note": "Found in round 3; reproduced on stock Renku."
+  },
+  {
+   "title": "Old packages' pre-uninstall scripts fail with exit 127 on an update",
+   "status": "fixed",
+   "pr": 1924,
+   "note": "Found in round 3. Fixed for normal version updates; a reinstall of the same version still fails."
   }
  ],
  "pr_titles": {
