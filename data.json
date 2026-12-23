@@ -81,6 +81,16 @@
    ],
    "state": "done",
    "note": "First boot only from the daemon and a rollback that keeps the old state (items 12, 14); a cut-short haiku update now always leaves a bootable state. Stacked on #1829 (#1924 also on #1923). #1926 (on #1924) runs the pre-uninstall scripts of packages replaced by a same-name file before that file moves."
+  },
+  {
+   "id": "speed",
+   "name": "Install speed and output",
+   "state": "done",
+   "prs": [
+    1931,
+    1932
+   ],
+   "note": "A user saw installs sit 3-4 minutes after \"100%\" with no output. In the VM it was the network: every download waited 60 s on an IPv6 connect that hangs, then fell back to IPv4. #1932 (on #1815) gives the first address 5 s when another family exists: a 4-package install went from 313 s to 37 s, refresh from 61 s to 8 s. #1931 makes pkgman's lines reach pipes (front ends like Power Depot) as they're printed, and shows the package name while a download connects."
   }
  ],
  "findings": [
@@ -430,7 +440,9 @@
   "1923": "package_daemon: first boot only from the daemon, keep the old state if a roll back fails",
   "1924": "package_daemon: keep a bootable state on disk during a commit",
   "1925": "packagefs: compare versions like the solver",
-  "1926": "package_daemon: run replaced packages' pre-uninstall scripts first"
+  "1926": "package_daemon: run replaced packages' pre-uninstall scripts first",
+  "1931": "pkgman: show progress lines live when stdout is a pipe",
+  "1932": "libnetservices: give up on the first address sooner when there is another"
  },
  "audit2": [
   {
