@@ -380,7 +380,7 @@
    "title": "A fresh add-repo always prints \"Failed to open repository file\"",
    "status": "partial",
    "pr": 1922,
-   "note": "Probably fixed by #1922: the refresh no longer opens the not-yet-written cache by name, which is what printed this. Not yet confirmed in a VM."
+   "note": "Probably fixed by #1922; being confirmed in a VM now."
   },
   {
    "title": "A refresh can skip writing the cache when a user and a system repository share a name",
@@ -393,6 +393,24 @@
    "status": "fixed",
    "pr": 1924,
    "note": "Found in round 3. Fixed for normal version updates; a reinstall of the same version still fails."
+  },
+  {
+   "title": "packagefs compares versions on its own and can disagree with the solver",
+   "status": "working",
+   "pr": null,
+   "note": "In progress: making packagefs's dependency matching use the solver's version rules."
+  },
+  {
+   "title": "A same-version reinstall still runs old pre-uninstall scripts too late (exit 127)",
+   "status": "working",
+   "pr": null,
+   "note": "In progress."
+  },
+  {
+   "title": "Out of memory while recording a script failure can undo a finished commit",
+   "status": "working",
+   "pr": null,
+   "note": "Older than these changes. In progress."
   }
  ],
  "pr_titles": {
