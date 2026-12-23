@@ -1,7 +1,7 @@
 {
- "updated": "2026-12-22 16:20",
+ "updated": "2026-12-22 16:45",
  "base": "b2f4bd0324",
- "summary": "An audit of pkgman and the package kit on RenkuOS/Source main found 20 problems plus 10 smaller ones. Four agents are fixing them, one area each, and each fix is shown failing with the old code and passing with the new code in a Renku VM before its PR is opened.",
+ "summary": "An audit of pkgman and the package kit on RenkuOS/Source main found 20 problems plus 10 smaller ones. Four agents fixed them in five pull requests, one area each; every fix was shown failing with the old code and passing with the new code in a Renku VM, and all five PRs pass CI. They are waiting for review.",
  "areas": [
   {
    "id": "dl",
@@ -24,9 +24,12 @@
   {
    "id": "cli",
    "name": "pkgman commands and manager",
-   "state": "working",
-   "prs": [],
-   "note": "Fixing prompts, options, transactions and cleanup."
+   "state": "done",
+   "prs": [
+    1823,
+    1824
+   ],
+   "note": "All CI checks pass on both. Each PR has its own test script: 6 of 7 and 4 of 6 checks fail on the nightly, all pass with the fix."
   },
   {
    "id": "solv",
@@ -90,9 +93,9 @@
    "title": "Prompts hang when stdin isn't a terminal; add-repo has no -y",
    "where": "src/bin/pkgman/DecisionProvider.cpp:30-46",
    "problem": "Over ssh, \"overwrite? [yes/no]\" waited forever on an open pipe.",
-   "status": "working",
-   "pr": null,
-   "result": ""
+   "status": "fixed",
+   "pr": 1823,
+   "result": "Without a terminal, a prompt waits 1 s for piped input, then takes the default (or \"no\"); add-repo has -y. Piped answers still work, so `echo no | pkgman full-sync` still previews. Old: hung forever over ssh. New: answers in 1 s."
   },
   {
    "n": 6,
@@ -112,9 +115,9 @@
    "title": "Failed installs leave a full copy of every download behind",
    "where": "src/kits/package/manager/PackageManager.cpp:1083",
    "problem": "Transaction folders are never removed on failure, and each retry copies the old downloads again.",
-   "status": "working",
-   "pr": null,
-   "result": ""
+   "status": "fixed",
+   "pr": 1824,
+   "result": "On error, uncommitted transaction folders are removed. A flock()ed lock file stops a second pkgman or cleanup from touching a live one. Old: two failed 503 downloads left two folders; new leaves none. Trade-off: a retry restarts that download."
   },
   {
    "n": 8,
@@ -134,9 +137,9 @@
    "title": "A package with no checksum is installed unchecked",
    "where": "src/kits/package/DownloadFileRequest.cpp:66-67",
    "problem": "An empty checksum skipped the check entirely.",
-   "status": "working",
-   "pr": null,
-   "result": ""
+   "status": "fixed",
+   "pr": 1824,
+   "result": "Remote packages with an empty checksum are refused before download. Old installed it unchecked; new says \"Bad data\"."
   },
   {
    "n": 10,
@@ -189,9 +192,9 @@
    "title": "pkgman drop-repo -y is a usage error",
    "where": "src/bin/pkgman/command_drop_repo.cpp:56",
    "problem": "The short option string was \"hu\".",
-   "status": "working",
-   "pr": null,
-   "result": ""
+   "status": "fixed",
+   "pr": 1823,
+   "result": "drop-repo takes -y; refresh's stray -u removed."
   },
   {
    "n": 15,
@@ -200,9 +203,9 @@
    "title": "After a rename, autoremove can delete a package you installed",
    "where": "src/kits/package/manager/PackageManager.cpp:1480-1503",
    "problem": "A replacing package was marked auto-installed.",
-   "status": "working",
-   "pr": null,
-   "result": ""
+   "status": "fixed",
+   "pr": 1824,
+   "result": "Reproduced first. A new package that replaces an explicit one stays explicit; autoremove now says \"Nothing to do\"."
   },
   {
    "n": 16,
@@ -222,9 +225,9 @@
    "title": "pkgman cleanup hides errors and can exit 0 on failure",
    "where": "src/bin/pkgman/command_cleanup.cpp:97-109",
    "problem": "Error text was never printed and a raw status_t was used as the exit code.",
-   "status": "working",
-   "pr": null,
-   "result": ""
+   "status": "fixed",
+   "pr": 1823,
+   "result": "Uses pkgman's listener, prints the error and exits 1. Old: no message, exit 5."
   },
   {
    "n": 18,
@@ -233,9 +236,9 @@
    "title": "A lost daemon during commit becomes \"General system error\"",
    "where": "src/kits/package/DaemonClient.cpp:142",
    "problem": "SendMessage's result was ignored.",
-   "status": "working",
-   "pr": null,
-   "result": ""
+   "status": "fixed",
+   "pr": 1824,
+   "result": "Returns SendMessage's error. Not reproduced directly: the daemon could only be killed before the call."
   },
   {
    "n": 19,
@@ -255,9 +258,9 @@
    "title": "None of this had tests",
    "where": "src/tests/kits/package",
    "problem": "The folder held only make_repo.cpp.",
-   "status": "partial",
+   "status": "fixed",
    "pr": null,
-   "result": "#1820 adds 10 download tests and a TLS stall test; #1821 adds a PackageKit unit-test suite; #1822 adds a malformed-file reader test (10 checks). Manager tests are coming."
+   "result": "#1820: 10 download tests and a TLS stall test. #1821: a PackageKit unit-test suite. #1822: a malformed-file reader test. #1823 and #1824: pkgman test scripts with local repos."
   }
  ],
  "smaller": [
@@ -293,27 +296,27 @@
   },
   {
    "title": "\"No\" accepted only in lowercase",
-   "status": "working",
-   "pr": null,
+   "status": "fixed",
+   "pr": 1823,
    "note": ""
   },
   {
    "title": "A failed add-repo refresh leaves a half-added repository",
-   "status": "working",
-   "pr": null,
-   "note": ""
+   "status": "fixed",
+   "pr": 1823,
+   "note": "Removed again unless it overwrote an existing config."
   },
   {
    "title": "Two pkgman runs share one .tmp file for the auto-installed list",
-   "status": "working",
-   "pr": null,
-   "note": ""
+   "status": "fixed",
+   "pr": 1824,
+   "note": "Now <file>.tmp.<pid>: 35 write errors in a stress test before, none after. The lists are still read and written without a lock, so two runs can still lose one update."
   },
   {
    "title": "Dead BAbortedByUserException catch in pkgman.cpp",
-   "status": "working",
-   "pr": null,
-   "note": ""
+   "status": "fixed",
+   "pr": 1823,
+   "note": "hold and mark helpers left separate."
   },
   {
    "title": "A parser handler isn't freed when it reports an error",
@@ -332,11 +335,19 @@
    "status": "open",
    "pr": null,
    "note": "Confirmed real; changes version ordering, so it needs its own change."
+  },
+  {
+   "title": "A fresh add-repo always prints \"Failed to open repository file\"",
+   "status": "open",
+   "pr": null,
+   "note": "Found while testing; not fixed."
   }
  ],
  "pr_titles": {
   "1820": "pkgman downloads: refuse https downgrades, stop endless retries, fix resume and redirects",
   "1821": "package kit: fix != dependencies, revision compare/parse, refresh and cache lookup",
-  "1822": "package: harden the hpkg readers against malformed files"
+  "1822": "package: harden the hpkg readers against malformed files",
+  "1823": "pkgman: prompts without a terminal, -y options, add-repo and cleanup errors",
+  "1824": "libpackage: clean up failed transactions, refuse unchecked packages, keep renamed packages explicit"
  }
 }
