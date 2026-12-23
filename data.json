@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22 20:30",
+ "updated": "2026-12-23 01:30",
  "base": "b2f4bd0324",
  "summary": "An audit of pkgman and the package kit on RenkuOS/Source main found 20 problems plus 10 smaller ones. Four agents fixed them in five pull requests, one area each; every fix was shown failing with the old code and passing with the new code in a Renku VM, and all five PRs pass CI. They are waiting for review.",
  "areas": [
@@ -605,7 +605,7 @@
   }
  ],
  "audit2_note": "A second audit read the fixed tree (main plus all five fix PRs and #1815) and the parts the first audit skipped: the package daemon, repository info parsing and the file-content readers. 10 of its 20 findings are in the new fixes or how they interact; 10 are older code. Also: #1820, #1821 and #1822 conflict in src/tests/kits/package/Jamfile. 6 smaller findings left out. Fixing now: the regressions on their own PR branches (#1815, #1820, #1823, #1824), and items 3-7 (plus 11, 13, 15, 16 where small) in new PRs.",
- "review_note": "Every fix is reviewed on a merged tree (main plus all eight branches) by a reviewer that didn't write it, before it goes into a PR. Round 2's review found 4 bugs (A-D) and 6 smaller items (E-J); all are fixed and a fresh review confirmed it, with no must-fix left. The fresh review found 4 smaller items (K-N). #1829 and #1830 stay drafts and PR descriptions are unchanged until the user decides.",
+ "review_note": "Every fix was reviewed on a merged tree (main plus all eight branches) by a reviewer that didn't write it. Four review rounds: A-D (bugs) and E-N (smaller items) are all fixed, and the last short review found only wording errors in commit messages and descriptions, now corrected. All six updated PR descriptions are posted and #1829 and #1830 are ready for review.",
  "review": [
   {
    "id": "A",
@@ -711,37 +711,41 @@
    "id": "K",
    "group": "should",
    "pr": "1824",
-   "status": "open",
+   "status": "fixed",
    "title": "Failed transactions now delete resumable partial downloads",
    "problem": "A large download that made progress through stall retries, then failed, is deleted by the new cleanup, so the next run starts from zero.",
-   "fix": "Delete only the local package copies (track their names), not every unfinished file."
+   "fix": "Delete only the local package copies (track their names), not every unfinished file.",
+   "result": "Not a real problem: FetchFileJob deletes the file of a failed download, so no partial is left to keep."
   },
   {
    "id": "L",
    "group": "should",
    "pr": "1824",
-   "status": "open",
+   "status": "fixed",
    "title": "A local copy of a pkgman-downloaded package still piles up",
    "problem": "Copies keep the download-complete attribute, so installing a file from /boot/system/packages with a failing download leaves one copy per attempt.",
-   "fix": "Same as K, or strip the attribute from the copy."
+   "fix": "Same as K, or strip the attribute from the copy.",
+   "result": "The transaction records each local copy before making it and removes exactly those; the VM test left no folders (3 before)."
   },
   {
    "id": "M",
    "group": "should",
    "pr": "1829",
-   "status": "open",
+   "status": "fixed",
    "title": "\"At most once\" isn't guaranteed through a power cut in the first seconds",
    "problem": "The link's removal may not be on disk before the script runs.",
-   "fix": "Sync the scripts directory after removing the link."
+   "fix": "Sync the scripts directory after removing the link.",
+   "result": "The daemon syncs after removing the link, before running the script (a directory Sync doesn't commit the BFS journal)."
   },
   {
    "id": "N",
    "group": "should",
    "pr": "1824+1829+1830",
-   "status": "open",
+   "status": "fixed",
    "title": "Some new tests only tell old from new on some builds",
    "problem": "Two message tests pass on old 32-bit code; the daemon tests rely on libstdc++ assertions; the local-package test may depend on solver order.",
-   "fix": "Comments or skips for 32-bit, one renumbering test, and one run against the old build."
+   "fix": "Comments or skips for 32-bit, one renumbering test, and one run against the old build.",
+   "result": "Message checks run on 64-bit only, with the reason; a renumbering test fails without the fix; the local-package test fails on the old build."
   }
  ]
 }
