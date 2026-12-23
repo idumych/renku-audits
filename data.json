@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22 17:30",
+ "updated": "2026-12-22 17:45",
  "base": "b2f4bd0324",
  "summary": "An audit of pkgman and the package kit on RenkuOS/Source main found 20 problems plus 10 smaller ones. Four agents fixed them in five pull requests, one area each; every fix was shown failing with the old code and passing with the new code in a Renku VM, and all five PRs pass CI. They are waiting for review.",
  "areas": [
@@ -359,7 +359,7 @@
    "where": "src/bin/pkgman/DecisionProvider.cpp:61-68",
    "problem": "Over ssh without -t, a person is still on the other end of the pipe. Before, pkgman waited for them; now update, uninstall and cleanup go ahead after 1 s.",
    "fix": "On a timeout take \"no\"; keep the default only for real end of input.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 2,
@@ -369,7 +369,7 @@
    "where": "src/kits/package/FetchFileJob.cpp:298-304",
    "problem": "Only the final URL is checked, so an attacker on the http hop can redirect back to https on a host they control.",
    "fix": "Record a downgrade in BHttpRequest's redirect step and check that flag.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 3,
@@ -379,7 +379,7 @@
    "where": "src/kits/package/hpkg/v1/PackageDataReaderV1.cpp:334-347",
    "problem": "A compressed chunk's size is never capped at the chunk size, so ~136 KB is read into a 64 KB buffer.",
    "fix": "Reject a chunk larger than the chunk size.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 4,
@@ -389,7 +389,7 @@
    "where": "src/kits/package/hpkg/v1/PackageDataReaderV1.cpp:401-407",
    "problem": "Inline data is at most 8 bytes, but the reader trusts a size the file can set to 1 MB.",
    "fix": "Use the inline data's own size.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 5,
@@ -399,7 +399,7 @@
    "where": "src/kits/package/hpkg/RepositoryReaderImpl.cpp:252-256",
    "problem": "Repository info is unflattened in any BMessage format; the kernel-message format nests with no depth limit and copies its data at every level.",
    "fix": "Accept only the native format the writer produces; cap nesting depth.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 6,
@@ -409,7 +409,7 @@
    "where": "src/servers/package/Volume.cpp:1140-1152",
    "problem": "After a crash mid-commit the daemon marks the new packages inactive (only a warning); the next commit writes an activation list without them.",
    "fix": "Treat a missing listed package as an error so the daemon falls back like packagefs does.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 7,
@@ -419,7 +419,7 @@
    "where": "src/servers/package/Volume.cpp:1237 (_RunQueuedScripts)",
    "problem": "Nothing calls it, so scripts of every package updated together with the system are never run.",
    "fix": "Call it once the daemon's state matches what booted; give the links unique names.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 8,
@@ -429,7 +429,7 @@
    "where": "src/kits/package/manager/PackageManager.cpp:1074-1100",
    "problem": "A 404 on package 40 of 40, or another tool committing first (BUSY), throws away the 39 finished downloads.",
    "fix": "Keep the folder for prepare-phase and BUSY/change-count failures; cleanup and the lock already handle it.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 9,
@@ -439,7 +439,7 @@
    "where": "src/bin/pkgman/command_add_repo.cpp:118-150",
    "problem": "With a name that also exists system-wide, the broken user config isn't removed and, with #1821, its empty cache now shadows the real one.",
    "fix": "Only treat the name as existing in the location being written.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 10,
@@ -449,7 +449,7 @@
    "where": "src/bin/pkgman/PackageManager.cpp:79, 112",
    "problem": "stdin is checked once; with two problems and one piped answer, the second read waits forever.",
    "fix": "Check before every read.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 11,
@@ -459,7 +459,7 @@
    "where": "src/servers/package/CommitTransactionHandler.cpp:1867-1890",
    "problem": "A full disk renames a truncated list into place; after power loss the old state can be unbootable.",
    "fix": "Treat a short write as an error and Sync() before renaming.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 12,
@@ -479,7 +479,7 @@
    "where": "src/servers/package/FSTransaction.cpp:197-216",
    "problem": "After erase() the loop still runs to the old count, on every writable-file install.",
    "fix": "Loop to the current size.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 14,
@@ -499,7 +499,7 @@
    "where": "src/kits/package/RepositoryInfo.cpp:321-328",
    "problem": "architecture = 200 makes pkgman list-repos -v print through a wild pointer.",
    "fix": "Reject values past the enum.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 16,
@@ -509,7 +509,7 @@
    "where": "src/kits/app/Message.cpp:1480-1510",
    "problem": "A 1 MB repository info can make it reserve 4 GB before failing.",
    "fix": "Check sizes against the buffer before allocating.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 17,
@@ -539,7 +539,7 @@
    "where": "src/kits/network/libnetservices/HttpRequest.cpp:653-735",
    "problem": "A stalled dual-stack server now costs 60 s on IPv6 and 60 s more on IPv4.",
    "fix": "Fall back only on connect-phase errors.",
-   "status": "open"
+   "status": "working"
   },
   {
    "n": 20,
@@ -552,5 +552,5 @@
    "status": "open"
   }
  ],
- "audit2_note": "A second audit read the fixed tree (main plus all five fix PRs and #1815) and the parts the first audit skipped: the package daemon, repository info parsing and the file-content readers. 10 of its 20 findings are in the new fixes or how they interact; 10 are older code. Also: #1820, #1821 and #1822 conflict in src/tests/kits/package/Jamfile. 6 smaller findings left out."
+ "audit2_note": "A second audit read the fixed tree (main plus all five fix PRs and #1815) and the parts the first audit skipped: the package daemon, repository info parsing and the file-content readers. 10 of its 20 findings are in the new fixes or how they interact; 10 are older code. Also: #1820, #1821 and #1822 conflict in src/tests/kits/package/Jamfile. 6 smaller findings left out. Fixing now: the regressions on their own PR branches (#1815, #1820, #1823, #1824), and items 3-7 (plus 11, 13, 15, 16 where small) in new PRs."
 }
