@@ -76,10 +76,11 @@
    "name": "Package daemon (round 3)",
    "prs": [
     1923,
-    1924
+    1924,
+    1926
    ],
    "state": "done",
-   "note": "First boot only from the daemon and a rollback that keeps the old state (items 12, 14); a cut-short haiku update now always leaves a bootable state. Stacked on #1829 (#1924 also on #1923)."
+   "note": "First boot only from the daemon and a rollback that keeps the old state (items 12, 14); a cut-short haiku update now always leaves a bootable state. Stacked on #1829 (#1924 also on #1923). #1926 (on #1924) runs the pre-uninstall scripts of packages replaced by a same-name file before that file moves."
   }
  ],
  "findings": [
@@ -393,7 +394,7 @@
    "title": "Old packages' pre-uninstall scripts fail with exit 127 on an update",
    "status": "fixed",
    "pr": 1924,
-   "note": "Found in round 3. Fixed for normal version updates; a reinstall of the same version still fails."
+   "note": "Found in round 3. Fixed for normal version updates by #1924, and for same-version reinstalls by #1926."
   },
   {
    "title": "packagefs compares versions on its own and can disagree with the solver",
@@ -403,9 +404,9 @@
   },
   {
    "title": "A same-version reinstall still runs old pre-uninstall scripts too late (exit 127)",
-   "status": "working",
-   "pr": null,
-   "note": "In progress."
+   "status": "fixed",
+   "pr": 1926,
+   "note": "Their scripts now run before the file is moved out; everything else keeps #1924's order. VM: the script runs on a same-name reinstall (exit 127 before); updates, uninstalls and the cut-short re-run are unchanged."
   },
   {
    "title": "Out of memory while recording a script failure can undo a finished commit",
@@ -428,7 +429,8 @@
   "1922": "package kit: refresh checks the cache it would replace",
   "1923": "package_daemon: first boot only from the daemon, keep the old state if a roll back fails",
   "1924": "package_daemon: keep a bootable state on disk during a commit",
-  "1925": "packagefs: compare versions like the solver"
+  "1925": "packagefs: compare versions like the solver",
+  "1926": "package_daemon: run replaced packages' pre-uninstall scripts first"
  },
  "audit2": [
   {
