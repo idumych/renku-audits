@@ -46,9 +46,17 @@ for f in d["findings"]:
       <p>{e(f["problem"])}</p>{res}</div></div>''')
 smaller_html = "".join(f'<tr><td>{e(s["title"])}</td><td>{pill(s["status"])} {link(s.get("pr"))}</td><td>{e(s.get("note"))}</td></tr>' for s in d["smaller"])
 
+a2, last = [], None
+for f in d.get("audit2", []):
+    if f["group"] != last:
+        a2.append(f'<p class="grouplabel">{groups[f["group"]]}</p>'); last = f["group"]
+    src = "New: " + " and ".join("#" + x for x in f["pr"].split("+")) if f["pr"] != "new" else "Older code"
+    a2.append(f'''<div class="finding"><div class="top"><span class="n">{f["n"]}</span><h3>{e(f["title"])}</h3>{pill(f["status"])}</div>
+      <div class="body"><p class="where"><code>{e(f["where"])}</code> · {e(src)}</p><p>{e(f["problem"])}</p><p class="res">Fix: {e(f["fix"])}</p></div></div>''')
+
 page = T
 for k, v in {"summary": e(d["summary"]), "base": e(d["base"]), "updated": e(d["updated"]), "stats": stats_html,
-             "areas": areas_html, "filters": filters_html, "findings": "\n".join(out), "smaller": smaller_html}.items():
+             "areas": areas_html, "filters": filters_html, "findings": "\n".join(out), "smaller": smaller_html, "audit2": "\n".join(a2), "audit2_note": e(d.get("audit2_note", ""))}.items():
     page = page.replace("{" + k + "}", v)
 (here / "index.html").write_text(page)
 print("wrote index.html")

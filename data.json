@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22 16:45",
+ "updated": "2026-12-22 17:30",
  "base": "b2f4bd0324",
  "summary": "An audit of pkgman and the package kit on RenkuOS/Source main found 20 problems plus 10 smaller ones. Four agents fixed them in five pull requests, one area each; every fix was shown failing with the old code and passing with the new code in a Renku VM, and all five PRs pass CI. They are waiting for review.",
  "areas": [
@@ -349,5 +349,208 @@
   "1822": "package: harden the hpkg readers against malformed files",
   "1823": "pkgman: prompts without a terminal, -y options, add-repo and cleanup errors",
   "1824": "libpackage: clean up failed transactions, refuse unchecked packages, keep renamed packages explicit"
- }
+ },
+ "audit2": [
+  {
+   "n": 1,
+   "group": "must",
+   "pr": "1823",
+   "title": "Without a terminal, pkgman now says yes to \"Continue?\" after 1 s",
+   "where": "src/bin/pkgman/DecisionProvider.cpp:61-68",
+   "problem": "Over ssh without -t, a person is still on the other end of the pipe. Before, pkgman waited for them; now update, uninstall and cleanup go ahead after 1 s.",
+   "fix": "On a timeout take \"no\"; keep the default only for real end of input.",
+   "status": "open"
+  },
+  {
+   "n": 2,
+   "group": "must",
+   "pr": "1820",
+   "title": "An https→http→https redirect chain gets past the downgrade check",
+   "where": "src/kits/package/FetchFileJob.cpp:298-304",
+   "problem": "Only the final URL is checked, so an attacker on the http hop can redirect back to https on a host they control.",
+   "fix": "Record a downgrade in BHttpRequest's redirect step and check that flag.",
+   "status": "open"
+  },
+  {
+   "n": 3,
+   "group": "must",
+   "pr": "new",
+   "title": "package extract on a crafted old-format file overflows the heap",
+   "where": "src/kits/package/hpkg/v1/PackageDataReaderV1.cpp:334-347",
+   "problem": "A compressed chunk's size is never capped at the chunk size, so ~136 KB is read into a 64 KB buffer.",
+   "fix": "Reject a chunk larger than the chunk size.",
+   "status": "open"
+  },
+  {
+   "n": 4,
+   "group": "must",
+   "pr": "new",
+   "title": "package extract can copy heap memory into an extracted file",
+   "where": "src/kits/package/hpkg/v1/PackageDataReaderV1.cpp:401-407",
+   "problem": "Inline data is at most 8 bytes, but the reader trusts a size the file can set to 1 MB.",
+   "fix": "Use the inline data's own size.",
+   "status": "open"
+  },
+  {
+   "n": 5,
+   "group": "must",
+   "pr": "new",
+   "title": "A crafted repository list can make pkgman reserve ~11 GB or crash HaikuDepot",
+   "where": "src/kits/package/hpkg/RepositoryReaderImpl.cpp:252-256",
+   "problem": "Repository info is unflattened in any BMessage format; the kernel-message format nests with no depth limit and copies its data at every level.",
+   "fix": "Accept only the native format the writer produces; cap nesting depth.",
+   "status": "open"
+  },
+  {
+   "n": 6,
+   "group": "must",
+   "pr": "new",
+   "title": "An interrupted system update, then any install, can leave the system unbootable",
+   "where": "src/servers/package/Volume.cpp:1140-1152",
+   "problem": "After a crash mid-commit the daemon marks the new packages inactive (only a warning); the next commit writes an activation list without them.",
+   "fix": "Treat a missing listed package as an error so the daemon falls back like packagefs does.",
+   "status": "open"
+  },
+  {
+   "n": 7,
+   "group": "must",
+   "pr": "new",
+   "title": "Post-install scripts queued for after a reboot never run",
+   "where": "src/servers/package/Volume.cpp:1237 (_RunQueuedScripts)",
+   "problem": "Nothing calls it, so scripts of every package updated together with the system are never run.",
+   "fix": "Call it once the daemon's state matches what booted; give the links unique names.",
+   "status": "open"
+  },
+  {
+   "n": 8,
+   "group": "must",
+   "pr": "1824",
+   "title": "A failed transaction deletes downloads the next run would reuse",
+   "where": "src/kits/package/manager/PackageManager.cpp:1074-1100",
+   "problem": "A 404 on package 40 of 40, or another tool committing first (BUSY), throws away the 39 finished downloads.",
+   "fix": "Keep the folder for prepare-phase and BUSY/change-count failures; cleanup and the lock already handle it.",
+   "status": "open"
+  },
+  {
+   "n": 9,
+   "group": "must",
+   "pr": "1823+1821",
+   "title": "A failed add-repo -u can hide a system repository",
+   "where": "src/bin/pkgman/command_add_repo.cpp:118-150",
+   "problem": "With a name that also exists system-wide, the broken user config isn't removed and, with #1821, its empty cache now shadows the real one.",
+   "fix": "Only treat the name as existing in the location being written.",
+   "status": "open"
+  },
+  {
+   "n": 10,
+   "group": "must",
+   "pr": "1823",
+   "title": "The solution prompt can still hang without a terminal",
+   "where": "src/bin/pkgman/PackageManager.cpp:79, 112",
+   "problem": "stdin is checked once; with two problems and one piped answer, the second read waits forever.",
+   "fix": "Check before every read.",
+   "status": "open"
+  },
+  {
+   "n": 11,
+   "group": "should",
+   "pr": "new",
+   "title": "Activation files: short writes count as success, nothing is synced before the rename",
+   "where": "src/servers/package/CommitTransactionHandler.cpp:1867-1890",
+   "problem": "A full disk renames a truncated list into place; after power loss the old state can be unbootable.",
+   "fix": "Treat a short write as an error and Sync() before renaming.",
+   "status": "open"
+  },
+  {
+   "n": 12,
+   "group": "should",
+   "pr": "new",
+   "title": "Any program can make the daemon rerun first-boot setup",
+   "where": "src/servers/package/CommitTransactionHandler.cpp:228",
+   "problem": "The first-boot flag comes straight from the client's message, so package scripts and useradd run again.",
+   "fix": "Reject the flag from remote senders; the daemon posts its own locally.",
+   "status": "open"
+  },
+  {
+   "n": 13,
+   "group": "should",
+   "pr": "new",
+   "title": "FSTransaction reads and writes one past the end of its list",
+   "where": "src/servers/package/FSTransaction.cpp:197-216",
+   "problem": "After erase() the loop still runs to the old count, on every writable-file install.",
+   "fix": "Loop to the current size.",
+   "status": "open"
+  },
+  {
+   "n": 14,
+   "group": "should",
+   "pr": "new",
+   "title": "Rollback can delete the only copy of a package",
+   "where": "src/servers/package/CommitTransactionHandler.cpp:279-294",
+   "problem": "If moving a package back fails, the state folder holding it is then removed recursively.",
+   "fix": "Keep the state folder when any move back fails.",
+   "status": "open"
+  },
+  {
+   "n": 15,
+   "group": "should",
+   "pr": "new",
+   "title": "The repository architecture byte is used as an array index unchecked",
+   "where": "src/kits/package/RepositoryInfo.cpp:321-328",
+   "problem": "architecture = 200 makes pkgman list-repos -v print through a wild pointer.",
+   "fix": "Reject values past the enum.",
+   "status": "open"
+  },
+  {
+   "n": 16,
+   "group": "should",
+   "pr": "new",
+   "title": "BMessage::Unflatten allocates sizes from untrusted headers first",
+   "where": "src/kits/app/Message.cpp:1480-1510",
+   "problem": "A 1 MB repository info can make it reserve 4 GB before failing.",
+   "fix": "Check sizes against the buffer before allocating.",
+   "status": "open"
+  },
+  {
+   "n": 17,
+   "group": "should",
+   "pr": "new",
+   "title": "Checking a package's users and groups is quadratic",
+   "where": "src/kits/package/PackageInfo.cpp:404-422",
+   "problem": "A package with 250k groups and users takes tens of seconds per check; in a repository, effectively a hang.",
+   "fix": "Use a set, or cap the counts.",
+   "status": "open"
+  },
+  {
+   "n": 18,
+   "group": "should",
+   "pr": "new",
+   "title": "package_repo writes repositories every client then rejects",
+   "where": "src/kits/package/hpkg/RepositoryWriterImpl.cpp:443-470",
+   "problem": "A 2 MB licence produces an unreadable repository; ~8 MB overflows the writer's stack.",
+   "fix": "Refuse sections over the reader's limits; use a heap buffer.",
+   "status": "open"
+  },
+  {
+   "n": 19,
+   "group": "should",
+   "pr": "1815+1820",
+   "title": "The IPv4 fallback also fires on a TLS handshake timeout",
+   "where": "src/kits/network/libnetservices/HttpRequest.cpp:653-735",
+   "problem": "A stalled dual-stack server now costs 60 s on IPv6 and 60 s more on IPv4.",
+   "fix": "Fall back only on connect-phase errors.",
+   "status": "open"
+  },
+  {
+   "n": 20,
+   "group": "should",
+   "pr": "new",
+   "title": "The package daemon has no tests, and the old-format data reader none either",
+   "where": "src/tests",
+   "problem": "FSTransaction rollback, commit/revert order and the activation file on startup are untested; so are findings 3-5.",
+   "fix": "An FSTransaction unit test, a startup test with a missing package, and crafted-file extract tests.",
+   "status": "open"
+  }
+ ],
+ "audit2_note": "A second audit read the fixed tree (main plus all five fix PRs and #1815) and the parts the first audit skipped: the package daemon, repository info parsing and the file-content readers. 10 of its 20 findings are in the new fixes or how they interact; 10 are older code. Also: #1820, #1821 and #1822 conflict in src/tests/kits/package/Jamfile. 6 smaller findings left out."
 }
