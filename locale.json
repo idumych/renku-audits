@@ -1,0 +1,291 @@
+{
+ "slug": "locale",
+ "name": "Locale Kit",
+ "page": "locale.html",
+ "tab": "RenkuOS/Source · Locale Kit",
+ "title": "Locale Kit audit: findings and fixes",
+ "updated": "2026-12-24",
+ "base": "bac79fed01",
+ "summary": "An audit of the Locale Kit (translations, date and number formatting, time zones) on RenkuOS/Source main found 20 problems. All 20 are fixed in 20 pull requests, #2022 to #2041. Every fix was shown failing with the old code and passing with the new code in a Renku VM where a test could show it, and each PR was reviewed by a second agent before it was opened. Before opening them, a search found no other open PR touching the same code. They are out of draft and in review.",
+ "areas": [
+  {
+   "id": "cat",
+   "name": "Catalogs and catalog tools",
+   "state": "review",
+   "prs": [
+    2022,
+    2023,
+    2024,
+    2038
+   ],
+   "note": "Catalog files: the language name the build tools write, a broken catalog hiding the good one, B_TRANSLATE_ID in .catkeys files, and one copy of collectcatkeys/linkcatkeys."
+  },
+  {
+   "id": "fmt",
+   "name": "Date, time and number formatting",
+   "state": "review",
+   "prs": [
+    2025,
+    2026,
+    2027,
+    2032,
+    2039,
+    2040
+   ],
+   "note": "Format() without a terminating zero, Parse() accepting garbage and dates before 1970, BDate's long month name, BFormattingConventions copies, and the near-copied formatters (tests first in #2039)."
+  },
+  {
+   "id": "roster",
+   "name": "Locale roster, settings and preferences",
+   "state": "review",
+   "prs": [
+    2033,
+    2034,
+    2035,
+    2036,
+    2037,
+    2041
+   ],
+   "note": "BTimeZone state, BLocale copies keeping their collator, settings written safely, the preflet keeping one language, language flags, and one save-and-notify helper."
+  },
+  {
+   "id": "text",
+   "name": "Text encoding, JSON and tests",
+   "state": "review",
+   "prs": [
+    2028,
+    2029,
+    2030,
+    2031
+   ],
+   "note": "Decoding big non-UTF-8 files in chunks, emoji in JSON, dead tests and a flaky one, and unused code removed. #2030 is over the 1,000-line cap and waits for a maintainer's label or a split."
+  }
+ ],
+ "findings": [
+  {
+   "n": 1,
+   "group": "must",
+   "title": "Picking Simplified Chinese or Brazilian Portuguese at first boot can give an English system",
+   "where": "src/tools/locale/CatalogData.cpp:24-25, src/apps/firstbootprompt/BootPromptWindow.cpp:350",
+   "problem": "The build-machine copy of the tool lowercases the name. I found a built zh_Hans.catalog that says zh_hans. That gets saved as the preferred language, and then every app looks for zh_hans.catalog. File names are case-sensitive, so it finds nothing and falls back to English. Brazilian users fall back to European Portuguese (pt).",
+   "status": "fixed",
+   "pr": 2022,
+   "area": "cat"
+  },
+  {
+   "n": 2,
+   "group": "must",
+   "title": "Date and time text can be left without its terminating zero byte, so Tracker and Deskbar read past their buffers",
+   "where": "DateFormat.cpp:81-99, TimeFormat.cpp:65-83, DateTimeFormat.cpp:98-118",
+   "problem": "The code that copies the text in never adds the zero byte that marks the end of a C string. Tracker's copy window uses a 32-byte buffer. In Arabic, a medium date and time is about 44 bytes, so the buffer fills to the brim with no end marker, and Tracker reads past it on the stack. Deskbar's clock does the same with 64-byte buffers.",
+   "status": "fixed",
+   "pr": 2025,
+   "area": "fmt"
+  },
+  {
+   "n": 3,
+   "group": "must",
+   "title": "Copying a set of formatting conventions breaks every date-and-time format",
+   "where": "FormattingConventions.cpp:217-218",
+   "problem": "For the combined date-and-time patterns it reads the wrong array, and picks out one character with [t]. Each copied pattern is 1 byte long, and for an empty string the code reads past the end of the heap buffer. So BDateTimeFormat b(a) prints garbage. operator= does this correctly.",
+   "status": "fixed",
+   "pr": 2032,
+   "area": "fmt"
+  },
+  {
+   "n": 4,
+   "group": "must",
+   "title": "One broken catalog file makes the system skip the good one",
+   "where": "DefaultCatalog.cpp:417-467",
+   "problem": "The header is copied into the catalog before the entries are checked. A half-copied de.catalog in the user's folder sets the fingerprint, then fails to load. The good system de.catalog has a different fingerprint, so it is rejected too, and the app shows English. Also, line 418 res = A || B gives 1 instead of an error code, which callers count as success.",
+   "status": "fixed",
+   "pr": 2023,
+   "area": "cat"
+  },
+  {
+   "n": 5,
+   "group": "should",
+   "title": "Large non-UTF-8 text files open garbled",
+   "where": "TextEncoding.cpp:87-89, caller STXTTranslator.cpp:574-620",
+   "problem": "Each call tells ICU (the Unicode library underneath) that this is the end of the text (flush=TRUE), and passes no buffer to keep the state between calls. In a Shift_JIS or GBK file, a 2-byte character split across two chunks is broken. In an ISO-2022-JP file (common in mail), the encoding's state resets at each chunk.",
+   "status": "fixed",
+   "pr": 2028,
+   "area": "text"
+  },
+  {
+   "n": 6,
+   "group": "should",
+   "title": "Use24HourClock() gives a different answer the second time",
+   "where": "FormattingConventions.cpp:606-621",
+   "problem": "Once the answer is remembered, line 620 returns the explicit setting, which is unset, instead of the remembered one. de_DE returns true, then false. A formatter set up twice switches to a 0–11 hour clock. Toggling the setting also leaves the cached date-and-time patterns showing the old clock.",
+   "status": "fixed",
+   "pr": 2032,
+   "area": "fmt",
+   "result": "Fixed together with finding 3 in #2032."
+  },
+  {
+   "n": 7,
+   "group": "should",
+   "title": "BTimeZone piles up text, leaks, and accepts zones that don't exist",
+   "where": "TimeZone.cpp:82-102, 243-277",
+   "problem": "SetTo appends the zone ID instead of replacing it, so SetLanguage() gives \"Europe/BerlinEurope/Berlin\", and the zone names stack up the same way. operator= never frees the old ICU locale, so each zone change in the Time preferences leaks one. It also breaks if an object is assigned to itself. ICU returns a placeholder zone (\"Etc/Unknown\"), never NULL, so a mistyped zone in the settings silently becomes GMT.",
+   "status": "fixed",
+   "pr": 2033,
+   "area": "roster"
+  },
+  {
+   "n": 8,
+   "group": "should",
+   "title": "BDate::LongMonthName() returns the short month name",
+   "where": "src/kits/support/DateTime.cpp:1057",
+   "problem": "It asks for B_LONG_DATE_FORMAT, which the kit maps to ICU's abbreviated names, so it gives \"Dec\". The Deskbar calendar shows that. The same mistake was already fixed in LongDayName, two functions up.",
+   "status": "fixed",
+   "pr": 2027,
+   "area": "fmt"
+  },
+  {
+   "n": 9,
+   "group": "should",
+   "title": "Parse() accepts garbage, and dates before 1970 come back a day late",
+   "where": "DateFormat.cpp:379-399, TimeFormat.cpp:209-227",
+   "problem": "It never checks whether ICU understood the text, so Parse(\"hello\") succeeds with 1970-01-01, or 00:00:00 for times. Rounding casts to an integer, which cuts toward zero, so \"12/31/1969\" becomes 1970-01-01. Every date before 1970 is off by one day.",
+   "status": "fixed",
+   "pr": 2026,
+   "area": "fmt"
+  },
+  {
+   "n": 10,
+   "group": "should",
+   "title": "Emoji in JSON become invalid UTF-8",
+   "where": "src/kits/shared/Json.cpp:614-650, UnicodeChar.cpp:226-232",
+   "problem": "Characters outside the basic range, such as emoji, arrive as two escapes, a \"surrogate pair\". Python writes them that way by default. Each half is encoded on its own, which gives 6 invalid bytes instead of one 4-byte character. HaikuDepot and other JSON users get broken strings.",
+   "status": "fixed",
+   "pr": 2029,
+   "area": "text"
+  },
+  {
+   "n": 11,
+   "group": "should",
+   "title": "A copied BLocale sorts in a different order",
+   "where": "Locale.cpp:15-62, LocaleRosterData.cpp:445-484 vs 572-588",
+   "problem": "The copy constructor, operator= and the default constructor never set the collator. It falls back to ICU's default locale, which is set only when the user changes settings, not when settings load at startup. A Swedish user sorting with a copy gets \"ö\" in general order in Tracker, but Swedish order in the Locale preferences right after a change.",
+   "status": "fixed",
+   "pr": 2034,
+   "area": "roster"
+  },
+  {
+   "n": 12,
+   "group": "should",
+   "title": "The settings file and catalogs are erased before the new content is written",
+   "where": "LocaleRosterData.cpp:518-569, DefaultCatalog.cpp:268-295",
+   "problem": "The file is opened with B_ERASE_FILE, then written. A full disk or a crash leaves it empty. On the next start every app silently goes back to en_US and English. WriteToFile also calls UpdateAttributes twice.",
+   "status": "fixed",
+   "pr": 2035,
+   "area": "roster"
+  },
+  {
+   "n": 13,
+   "group": "should",
+   "title": "The Locale preferences can empty the language list",
+   "where": "src/preferences/locale/LocaleWindow.cpp:386-406",
+   "problem": "It checks CountItems() == 1, but the list allows selecting several. Select both of two languages and press Delete: the list empties. The roster saves \"en\" but doesn't change the default locale's language, so the window and the saved settings disagree.",
+   "status": "fixed",
+   "pr": 2036,
+   "area": "roster"
+  },
+  {
+   "n": 14,
+   "group": "should",
+   "title": "B_TRANSLATE_ID always returns an empty string with .catkeys files",
+   "where": "src/add-ons/locale/catalogs/plaintext/Catalog.cpp:248-329, and the copy in src/tools/locale/",
+   "problem": "The plain-text writer saves only the text of each entry, never the number. On reading, every numbered entry collapses into one empty key, so lookups never match. The tests use the binary catalog, which does store the number, so they pass.",
+   "status": "fixed",
+   "pr": 2024,
+   "area": "cat"
+  },
+  {
+   "n": 15,
+   "group": "should",
+   "title": "The test suite is partly dead, and the live tests can fail by chance",
+   "where": "src/tests/kits/locale/Jamfile:10-35, RelativeDateTimeFormatTest.cpp",
+   "problem": "Five programs from 2003 can't compile: catalogSpeed, catalogTest, catalogTestAddOn, collatorSpeed and collatorTest. They use symbols that no longer exist, such as be_locale and BCollatorAddOn. The LocaleKitTests target names localekittest.so, but the real library is liblocaletest.so, so jam LocaleKitTests fails and never builds the real tests. The relative-date tests depend on the machine's time zone around daylight-saving changes, and fail if the clock ticks during a call. No locale test runs in CI.",
+   "status": "fixed",
+   "pr": 2030,
+   "area": "text"
+  },
+  {
+   "n": 16,
+   "group": "should",
+   "title": "The catalog tools exist twice, and the copies have drifted",
+   "where": "src/bin/locale/{collectcatkeys,linkcatkeys}.cpp vs src/tools/locale/",
+   "problem": "They have drifted apart. The build-machine copy lowercases names (finding 1), skips the fingerprint check that the Renku copy enforces, and has a WriteToFile fix that the kit lacks. Every parser fix has to be made twice.",
+   "status": "fixed",
+   "pr": 2038,
+   "area": "cat"
+  },
+  {
+   "n": 17,
+   "group": "should",
+   "title": "Three date formatter classes are near-copies",
+   "where": "DateFormat.cpp, TimeFormat.cpp, DateTimeFormat.cpp, NumberFormat.cpp",
+   "problem": "They have already drifted: one checks ICU errors with U_FAILURE, the others with != U_ZERO_ERROR. The NULL checks on createTimeZone are dead code, because ICU never returns NULL there.",
+   "status": "fixed",
+   "pr": 2040,
+   "area": "fmt",
+   "result": "Tests for the field functions first in #2039, then the copied code removed in #2040."
+  },
+  {
+   "n": 18,
+   "group": "nice",
+   "title": "A language's icon shows a country's flag",
+   "where": "Language.cpp:126",
+   "problem": "It passes the language code to the country flag lookup, so Swedish (sv) shows El Salvador and Belarusian (be) shows Belgium.",
+   "status": "fixed",
+   "pr": 2037,
+   "area": "roster"
+  },
+  {
+   "n": 19,
+   "group": "nice",
+   "title": "Dead code",
+   "where": "about -140 lines",
+   "problem": "- BTextEncoding::Encode has no caller. - Flush passes NULL as its source, which ICU rejects, so it always fails. - linkcatkeys -ta always fails, because writing a catalog to an attribute was never implemented. - The DefaultCatalog(entry_ref*) constructor has no caller. - LocaleRosterData::InitCheck and _Initialize are never called. - The catalog cleanup code only runs when the roster is destroyed, which never happens. - The private BNumberFormat copy constructor is unused, and would copy raw ICU pointers if anything called it.",
+   "status": "fixed",
+   "pr": 2031,
+   "area": "text"
+  },
+  {
+   "n": 20,
+   "group": "nice",
+   "title": "The same parent-language loop and the same save-and-notify code appear several times",
+   "where": "MutableLocaleRoster.cpp:200-235 and 287-339, LocaleRosterData.cpp:183-278",
+   "problem": "The fallback loop is written out twice, and the setter body four times. They have to change together.",
+   "status": "fixed",
+   "pr": 2041,
+   "area": "roster"
+  }
+ ],
+ "smaller": [],
+ "pr_titles": {
+  "2028": "locale: let BTextEncoding decode a stream in chunks",
+  "2029": "shared, locale: decode escaped JSON surrogate pairs to UTF-8",
+  "2030": "locale tests: remove dead test programs, fix a flaky test",
+  "2025": "locale: NUL-terminate Format() into a char buffer",
+  "2026": "locale: reject unparsable input in date and time Parse()",
+  "2027": "support: return the full month name from BDate::LongMonthName()",
+  "2039": "locale: test the date and time field functions",
+  "2040": "locale: remove copied code in number and time unit formatters",
+  "2022": "tools/locale: keep the catalog language name as given",
+  "2023": "locale: don't keep a failed catalog's header values",
+  "2024": "locale: keep B_TRANSLATE_ID keys in catkeys files",
+  "2038": "locale: build the host catalog tools from the target sources",
+  "2032": "locale: fix BFormattingConventions copy and 24-hour cache",
+  "2033": "locale: fix BTimeZone state on SetTo() and assignment",
+  "2034": "locale: copy the collator with BLocale",
+  "2035": "locale: don't truncate settings files before writing them",
+  "2036": "Locale prefs: don't remove every preferred language",
+  "2037": "locale: show a language's flag in BLanguage::GetIcon()",
+  "2031": "locale: remove unused code",
+  "2041": "locale: merge the roster's save-and-broadcast steps into a helper"
+ }
+}

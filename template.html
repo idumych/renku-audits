@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pkgman audit: findings and fixes</title>
+<title>{title}</title>
 <style>
   :root {
     --bg: #f6f5f1; --card: #fff; --ink: #1d1d1f; --muted: #5f6368; --line: #e3e1da;
@@ -44,7 +44,7 @@
   .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px;
     border: 1px solid currentColor; white-space: nowrap; }
   .s-fixed, .s-done { color: var(--fixed); } .s-working { color: var(--working); }
-  .s-open { color: var(--open); } .s-partial { color: var(--partial); }
+  .s-open { color: var(--open); } .s-partial, .s-review { color: var(--partial); }
   .prs { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
   .pr { font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .pr a { color: inherit; font-weight: 600; }
@@ -68,6 +68,10 @@
   th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--muted); font-weight: 600; font-size: 13px; }
   tr:last-child td { border-bottom: 0; }
+  nav.kits { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 18px; font-size: 14px; }
+  nav.kits a { color: var(--ink); text-decoration: none; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+  nav.kits a[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .kitcard h3 a { color: inherit; } .kitcard .nums { margin-top: 8px; font-size: 14px; color: var(--ink); }
   footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
   a { color: var(--partial); }
   @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } .areas { grid-template-columns: 1fr; } }
@@ -75,10 +79,11 @@
 </head>
 <body>
 <main>
+  <nav class="kits">{nav}</nav>
   <header>
-    <span class="tab">RenkuOS/Source · pkgman</span>
+    <span class="tab">{tab}</span>
     <div class="bar">
-      <h1>pkgman audit: findings and fixes</h1>
+      <h1>{title}</h1>
       <p class="lead">{summary}</p>
       <p class="meta">Audited <code>{base}</code> on <a href="https://github.com/RenkuOS/Source">RenkuOS/Source</a> main · last updated {updated}</p>
     </div>
@@ -90,21 +95,11 @@
   <h2>Findings</h2>
   <div class="filters" id="filters">{filters}</div>
   <div id="findings">{findings}</div>
-  <h2>Smaller findings</h2>
-  <table>
-    <thead><tr><th>Finding</th><th>Status</th><th>Notes</th></tr></thead>
-    <tbody>{smaller}</tbody>
-  </table>
-  <h2>Second audit: the fixed tree</h2>
-  <p class="lead">{audit2_note}</p>
-  <div id="audit2">{audit2}</div>
-  <h2>Review before sending</h2>
-  <p class="lead">{review_note}</p>
-  <div id="review">{review}</div>
+{extra}
   <footer>
-    Audit and fixes by Claude (Claude Code) for <a href="https://github.com/idumych">idumych</a>.
+    Audits and fixes by Claude (Claude Code) for <a href="https://github.com/idumych">idumych</a>.
     Every fix is tested old-against-new in a Renku OS VM before its PR is opened; what wasn't tested is said in each PR.
-    PR state and CI load live from the GitHub API. Source data: <a href="data.json">data.json</a>, page built by <a href="https://github.com/idumych/pkgman-audit/blob/main/build.py">build.py</a>.
+    PR state and CI load live from the GitHub API. Source data: <a href="{datafile}">{datafile}</a>, page built by <a href="https://github.com/idumych/pkgman-audit/blob/main/build.py">build.py</a>.
   </footer>
 </main>
 <script>

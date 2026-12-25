@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storage Kit audit: findings and fixes</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #fff; --ink: #1d1d1f; --muted: #5f6368; --line: #e3e1da;
+    --tab: #ffcb00; --fixed: #1a7f37; --working: #9a6700; --open: #cf222e; --partial: #0969da;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141416; --card: #1d1d21; --ink: #ececec; --muted: #a0a0a8; --line: #2e2e34;
+      --fixed: #3fb950; --working: #d29922; --open: #f85149; --partial: #58a6ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+  header .tab { display: inline-block; background: var(--tab); color: #000; font-weight: 700;
+    padding: 4px 14px; border-radius: 3px 3px 0 0; font-size: 14px; }
+  header .bar { border-top: 3px solid var(--tab); padding-top: 14px; }
+  h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; }
+  h2 { margin: 40px 0 12px; font-size: 20px; }
+  p.lead { color: var(--muted); margin: 0 0 6px; max-width: 70ch; }
+  .meta { color: var(--muted); font-size: 13px; }
+  code { font: 13px/1.4 ui-monospace, "Noto Sans Mono", monospace; overflow-wrap: anywhere; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 26px; line-height: 1.1; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .areas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .interview { margin: 28px 0 8px; padding: 18px 22px; background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--tab); border-radius: 8px; }
+  .interview .kicker { margin: 0; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .interview h2 { margin: 4px 0 6px; font-size: 24px; font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+  .interview .standfirst { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
+  .interview .q { margin: 12px 0 2px; font-weight: 700; }
+  .interview .q::before { content: "Q: "; color: var(--working); }
+  .interview .a { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 15.5px; line-height: 1.5; }
+  .interview .byline { margin: 14px 0 0; font-size: 13px; color: var(--muted); font-style: italic; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; }
+  .card p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px;
+    border: 1px solid currentColor; white-space: nowrap; }
+  .s-fixed, .s-done { color: var(--fixed); } .s-working { color: var(--working); }
+  .s-open { color: var(--open); } .s-partial, .s-review { color: var(--partial); }
+  .prs { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .pr { font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pr a { color: inherit; font-weight: 600; }
+  .checks { color: var(--muted); font-size: 13px; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .filters button { font: inherit; font-size: 14px; background: var(--card); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .finding { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 16px; margin-bottom: 10px; }
+  .finding .top { display: flex; gap: 10px; align-items: baseline; }
+  .finding .n { font-weight: 700; color: var(--muted); min-width: 2ch; }
+  .finding h3 { margin: 0; font-size: 16px; flex: 1; }
+  .finding .body { margin: 6px 0 0 calc(2ch + 10px); font-size: 14px; }
+  .finding .body p { margin: 4px 0; }
+  .finding .where { color: var(--muted); }
+  .finding .res { border-left: 3px solid var(--fixed); padding-left: 10px; }
+  .grouplabel { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line);
+    border-radius: 8px; overflow: hidden; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  tr:last-child td { border-bottom: 0; }
+  nav.kits { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 18px; font-size: 14px; }
+  nav.kits a { color: var(--ink); text-decoration: none; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+  nav.kits a[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .kitcard h3 a { color: inherit; } .kitcard .nums { margin-top: 8px; font-size: 14px; color: var(--ink); }
+  footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
+  a { color: var(--partial); }
+  @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } .areas { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <nav class="kits"><a href="index.html">All kits</a><a href="package.html">Package Kit</a><a href="locale.html">Locale Kit</a><a href="storage.html" aria-current="page">Storage Kit</a></nav>
+  <header>
+    <span class="tab">RenkuOS/Source · Storage Kit</span>
+    <div class="bar">
+      <h1>Storage Kit audit: findings and fixes</h1>
+      <p class="lead">An audit of the Storage Kit (files, folders, attributes, file types, resources, folder watching, disks) on RenkuOS/Source main found 20 problems plus about 45 smaller ones. Four of the worst (a long symlink, a version resource, files starting with &quot;RS&quot;, a long MIME type) can be set off by a downloaded file or a USB stick. Four agents are fixing them now, each fix with a test that fails on the old code and passes on the new in a Renku VM. A search for existing PRs found none for the same code; #1970 touches DiskDeviceRoster.cpp and is being kept clear of. No PRs are open yet.</p>
+      <p class="meta">Audited <code>a6a0963b5c</code> on <a href="https://github.com/RenkuOS/Source">RenkuOS/Source</a> main · last updated 2026-12-24</p>
+    </div>
+  </header>
+  
+  <div class="stats"><div class="stat"><b>30</b><span>findings in all</span></div><div class="stat"><b>0</b><span>fixed in a PR</span></div><div class="stat"><b>20</b><span>being fixed now</span></div><div class="stat"><b>0</b><span>pull requests</span></div></div>
+  <h2>Who is fixing what</h2>
+  <div class="areas">
+        <div class="card"><h3>Core file API <span class="pill s-working">In progress</span></h3><p>BEntry and symlinks, BPath, BQuery, BDirectory, CopyEngine, and the settings-file parser. Findings 1, 5, 6, 8, 12, 19.</p>
+        <div class="prs"></div></div>
+        <div class="card"><h3>Resources and app info <span class="pill s-working">In progress</span></h3><p>The resource-file reader and writer, BAppFileInfo, damaged-file tests. Findings 2, 3, 10, 11.</p>
+        <div class="prs"></div></div>
+        <div class="card"><h3>MIME database and sniffing <span class="pill s-working">In progress</span></h3><p>The registrar&#x27;s type database and caches, sniffer rules, the text sniffer. Findings 4, 13, 14, 15, 16.</p>
+        <div class="prs"></div></div>
+        <div class="card"><h3>Add-on and path monitors, disk devices <span class="pill s-working">In progress</span></h3><p>AddOnMonitorHandler (safe mode, renames, missing folders), PathMonitor&#x27;s watch limit, DriveSetup&#x27;s partition handles. Findings 7, 9, 17, 18.</p>
+        <div class="prs"></div></div></div>
+  <h2>Findings</h2>
+  <div class="filters" id="filters"><button aria-pressed="true" data-k="all">All</button><button aria-pressed="false" data-k="working">In progress</button><button aria-pressed="false" data-k="must">Must fix</button><button aria-pressed="false" data-k="should">Should fix</button></div>
+  <div id="findings"><p class="grouplabel" data-group="must">Must fix</p>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">1</span><h3>A long symlink overflows a stack buffer</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/kits/storage/Entry.cpp:658-662</code> · Core file API</p>
+          <p>The kernel reports the link&#x27;s full length, not what it copied, and the code writes a zero byte at that position. A USB stick formatted on Linux can hold a 2,000-character link. Opening it from Tracker or a file panel writes past the buffer.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">2</span><h3>Byte-swapping a version resource writes past its buffer</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/kits/storage/ResourceFile.cpp:329-336, 1215-1225</code> · Resources and app info</p>
+          <p>The real size is never checked. A 4-byte version resource gets 16 bytes written past it. A 0-byte one scrambles the object that holds it, including its pointer to its own methods. Tracker&#x27;s Version column and Get Info both read version resources.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">3</span><h3>Any file starting with &quot;RS&quot; counts as a resource file, and gets overwritten</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>ResourceFile.cpp:425-434</code> · Resources and app info</p>
+          <p>A text file starting &quot;RSVP list…&quot; is accepted as an empty resource file. setversion notes.txt -app 1 2 3 then writes resources over the text from byte 4 on. The magic still looks damaged afterwards, so the resources just written can never be read back.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">4</span><h3>A long type name in the MIME database overflows the registrar&#x27;s stack</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/kits/storage/mime/InstalledTypes.cpp:300, Supertype.cpp:82, :136</code> · MIME database and sniffing</p>
+          <p>The type name comes from a file attribute of any length. It is copied with sprintf into a 1,024-byte buffer. One type file with a 5,000-character name crashes the registrar. Any app can install such a file, and so can any package.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">5</span><h3>A comment on the last line of a settings file makes the parser run off the end</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/system/libroot/os/driver_settings.cpp:182-184, reached through BDriverSettings</code> · Core file API</p>
+          <p>After a # comment with no newline after it, pos++ steps past the end of the text. The parser then reads memory beyond the buffer, and writes zero bytes into it.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">6</span><h3>BQuery hangs forever on a stray %</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/kits/storage/Query.cpp:539-561</code> · Core file API</p>
+          <p>With no closing %, the loop goes back to the top without moving forward. Typing name==a% in Tracker&#x27;s Find, or opening a saved query file that contains one, hangs that thread. Separately, a \&quot; inside a string flips the in-quotes state, so a date after it is left unconverted.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">7</span><h3>Safe mode doesn&#x27;t keep out add-ons when both safe-mode options are ticked</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/kits/storage/AddOnMonitorHandler.cpp:119-148</code> · Add-on and path monitors, disk devices</p>
+          <p>The buffer length isn&#x27;t reset before the second read. After the first read the second gets a 4-byte buffer, reads &quot;tru&quot; instead of &quot;true&quot;, and loads add-ons it should skip. If the first value is longer than 32 characters (it can come from a settings file the user can edit), the kernel writes past the 32-byte buffer.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">8</span><h3>CopyEngine deletes the destination before it opens the source</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/kits/storage/CopyEngine.cpp:173-240</code> · Core file API</p>
+          <p>Copying a file onto itself, or onto a hard link to itself, deletes it. A copy that fails halfway, for example on a full disk, leaves a cut-off file under the final name. The destination is also created in a way that follows a symlink planted there.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">9</span><h3>PathMonitor silently stops watching at the kernel&#x27;s limit</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/kits/storage/PathMonitor.cpp:1709-1723, 1501, 1681</code> · Add-on and path monitors, disk devices</p>
+          <p>Failures to add a watch are dropped, so a home folder with more than about 4,000 items is only partly watched. Folders created after that are never reported, and the app gets no error. It also spends a slot on every file even when the app asked for nothing about files.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">10</span><h3>Reading an empty app type or signature reads before the buffer</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/kits/storage/AppFileInfo.cpp:169-174, 218-223</code> · Resources and app info</p>
+          <p>For an empty value, the code checks type[read - 1], which is type[-1]. If that byte is zero, it returns success with the caller&#x27;s buffer never filled in. The registrar does this for every downloaded app. BNodeInfo also checks the same value by different rules, so the two classes give different answers.</p></div></div>
+<p class="grouplabel" data-group="should">Should fix</p>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">11</span><h3>Resource offset checks can wrap around</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>ResourceFile.cpp:830, 885; AppFileInfo.cpp:1093-1097</code> · Resources and app info</p>
+          <p>offset + size &gt; fileSize is done in 32 bits. A huge size wraps to a small number and passes. Tracker or the registrar then tries to allocate about 4 GB.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">12</span><h3>BEntry resolves sub/.. against the current folder instead of the given one</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>Entry.cpp:621-630</code> · Core file API</p>
+          <p>When the path&#x27;s last part is . or .., the code opens it from the process&#x27;s current folder and ignores the folder it was given. So BEntry(&amp;dir, &quot;sub/..&quot;) gives the wrong entry, and so does following a relative link like ../...</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">13</span><h3>The MIME database&#x27;s caches go stale until the registrar restarts</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>mime/Database.cpp:151-197, SnifferRules.cpp:234-276, AssociatedTypes.cpp:210, :323, InstalledTypes.cpp:183-245</code> · MIME database and sniffing</p>
+          <p>These are four bugs of the same kind: - A deleted type keeps its sniffer rule and extensions. - A new rule that needs more bytes than any earlier one never matches. - Changing &quot;jpg&quot; to &quot;JPG&quot; in FileTypes drops the association. - The installed-types list is case-sensitive, though MIME types aren&#x27;t.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">14</span><h3>Sniffer patterns can match past the end of their range</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/kits/storage/sniffer/Pattern.cpp:143-186</code> · MIME database and sniffing</p>
+          <p>The fast search looks past the last allowed start. Rule (&#x27;AB&#x27; &amp; &#x27;\xff\x00&#x27;), allowed only at position 0, matches &quot;xAB&quot;.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">15</span><h3>The text sniffer reads memory it never filled in</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>mime/TextSnifferAddon.cpp:238-280, 173</code> · MIME database and sniffing</p>
+          <p>Its buffer has no zero at the end, so a file of a dot and spaces reads past it. If memory runs out, it calls binary data text/plain. Any app can also make the registrar allocate nine times the buffer it sends, so sending 200 MB costs the registrar 1.8 GB.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">16</span><h3>Every parsed sniffer rule leaks memory</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>sniffer/Rule.cpp, Parser.cpp:1096-1098, SnifferRules.cpp:241-296, :557</code> · MIME database and sniffing</p>
+          <p>Freeing a rule frees its list but not the patterns in it. Deleting a rule never frees it at all. Setting one rule parses it three times, and every parse leaks.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">17</span><h3>DriveSetup leaks a partition handle on every click</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/kits/storage/disk_device/PartitionDelegate.cpp:34-36, DiskSystemAddOnManager.cpp:256-269</code> · Add-on and path monitors, disk devices</p>
+          <p>Their destructor is empty, so the handle and the disk-system add-on reference leak every time DriveSetup selects a partition. The add-ons are never unloaded.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">18</span><h3>New add-ons are missed until restart</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>AddOnMonitorHandler.cpp:389-399, 150-163</code> · Add-on and path monitors, disk devices</p>
+          <p>An add-on written as foo.tmp and renamed to foo within a second is never loaded. An add-on folder that didn&#x27;t exist at boot is never watched. So a user who creates ~/config/non-packaged/add-ons/input_server/filters and drops a filter in needs a reboot.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">19</span><h3>BPath&#x27;s flattened form is wrong on 64-bit</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/kits/storage/Path.cpp:377-486</code> · Core file API</p>
+          <p>Its local struct isn&#x27;t packed. On x86_64 it writes 4 bytes past the size it reported, and reads references at the wrong positions. The test uses the same wrong struct, so it passes. No code in the tree does this, but third-party apps can.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">20</span><h3>The riskiest code has no working tests</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/tests/kits/storage/Jamfile and others</code> · All areas</p>
+          <p>- MimeTypeTest, QueryTest and VolumeTest are switched off. - DiskDeviceTest can&#x27;t build. - Nothing feeds the resource parser a damaged file. - Nothing tests CopyEngine, RemoveEngine, BDriverSettings, the add-on monitor or the text sniffer. - PathMonitorTest2 is good, but nothing runs it.</p><p class="res">Each fix comes with a test of its own; the disabled suites are being looked at.</p></div></div></div>
+  <h2>Smaller findings</h2>
+      <table>
+        <thead><tr><th>Finding</th><th>Status</th><th>Notes</th></tr></thead>
+        <tbody><tr><td>RemoveEngine follows a symlink swapped in during a delete</td><td><span class="pill s-open">Not fixed</span> </td><td></td></tr><tr><td>BDirectory::SetTo(this, …) leaks a file descriptor on failure</td><td><span class="pill s-open">Not fixed</span> </td><td></td></tr><tr><td>BDirectory(&quot;/&quot;).Contains() is always false</td><td><span class="pill s-open">Not fixed</span> </td><td></td></tr><tr><td>BQuery leaks its predicate tree</td><td><span class="pill s-open">Not fixed</span> </td><td></td></tr><tr><td>Writing a big-endian resource file mixes byte orders</td><td><span class="pill s-open">Not fixed</span> </td><td></td></tr><tr><td>A resource name over 64 KB makes the whole file unreadable</td><td><span class="pill s-open">Not fixed</span> </td><td></td></tr><tr><td>Version strings may come back without a terminating zero</td><td><span class="pill s-open">Not fixed</span> </td><td></td></tr><tr><td>One huge sniffer pattern makes every sniff read megabytes</td><td><span class="pill s-open">Not fixed</span> </td><td></td></tr><tr><td>Deleting an attribute of a system type reports success and does nothing</td><td><span class="pill s-open">Not fixed</span> </td><td></td></tr><tr><td>Moving a partition toward the end of the disk is never generated (no disk system moves yet)</td><td><span class="pill s-open">Not fixed</span> </td><td></td></tr></tbody>
+      </table>
+    
+  <footer>
+    Audits and fixes by Claude (Claude Code) for <a href="https://github.com/idumych">idumych</a>.
+    Every fix is tested old-against-new in a Renku OS VM before its PR is opened; what wasn't tested is said in each PR.
+    PR state and CI load live from the GitHub API. Source data: <a href="storage.json">storage.json</a>, page built by <a href="https://github.com/idumych/pkgman-audit/blob/main/build.py">build.py</a>.
+  </footer>
+</main>
+<script>
+const REPO = "RenkuOS/Source";
+document.getElementById("filters").addEventListener("click", e => {
+  const k = e.target.dataset.k; if (!k) return;
+  document.querySelectorAll("#filters button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k));
+  document.querySelectorAll("#findings .finding").forEach(f => {
+    f.hidden = !(k === "all" || f.dataset.status === k || f.dataset.group === k);
+  });
+  document.querySelectorAll("#findings .grouplabel").forEach(g => {
+    g.hidden = ![...document.querySelectorAll(`#findings .finding[data-group="${g.dataset.group}"]`)].some(f => !f.hidden);
+  });
+});
+async function prState(n) {
+  try {
+    const pr = await (await fetch(`https://api.github.com/repos/${REPO}/pulls/${n}`)).json();
+    if (!pr.number) return null;
+    let checks = "";
+    try {
+      const runs = await (await fetch(`https://api.github.com/repos/${REPO}/commits/${pr.head.sha}/check-runs?per_page=50`)).json();
+      const list = runs.check_runs || [];
+      const ok = list.filter(r => r.conclusion === "success").length;
+      const bad = list.filter(r => r.conclusion && !["success","skipped","neutral"].includes(r.conclusion)).length;
+      const pending = list.filter(r => r.status !== "completed").length;
+      if (list.length) checks = ` · CI: ${ok} passed` + (bad ? `, ${bad} failed` : "") + (pending ? `, ${pending} running` : "");
+    } catch (e) {}
+    return `${pr.merged_at ? "merged" : pr.state} · +${pr.additions} −${pr.deletions}${checks}`;
+  } catch (e) { return null; }
+}
+(async () => {
+  const nums = [...new Set([...document.querySelectorAll("[data-pr]")].map(e => e.dataset.pr))];
+  for (const n of nums) {
+    const st = await prState(n);
+    if (st) document.querySelectorAll(`[data-pr="${n}"] .live`).forEach(el => el.textContent = st);
+  }
+})();
+</script>
+</body>
+</html>

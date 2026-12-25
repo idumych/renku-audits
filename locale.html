@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locale Kit audit: findings and fixes</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #fff; --ink: #1d1d1f; --muted: #5f6368; --line: #e3e1da;
+    --tab: #ffcb00; --fixed: #1a7f37; --working: #9a6700; --open: #cf222e; --partial: #0969da;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141416; --card: #1d1d21; --ink: #ececec; --muted: #a0a0a8; --line: #2e2e34;
+      --fixed: #3fb950; --working: #d29922; --open: #f85149; --partial: #58a6ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+  header .tab { display: inline-block; background: var(--tab); color: #000; font-weight: 700;
+    padding: 4px 14px; border-radius: 3px 3px 0 0; font-size: 14px; }
+  header .bar { border-top: 3px solid var(--tab); padding-top: 14px; }
+  h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; }
+  h2 { margin: 40px 0 12px; font-size: 20px; }
+  p.lead { color: var(--muted); margin: 0 0 6px; max-width: 70ch; }
+  .meta { color: var(--muted); font-size: 13px; }
+  code { font: 13px/1.4 ui-monospace, "Noto Sans Mono", monospace; overflow-wrap: anywhere; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 26px; line-height: 1.1; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .areas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .interview { margin: 28px 0 8px; padding: 18px 22px; background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--tab); border-radius: 8px; }
+  .interview .kicker { margin: 0; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .interview h2 { margin: 4px 0 6px; font-size: 24px; font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+  .interview .standfirst { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
+  .interview .q { margin: 12px 0 2px; font-weight: 700; }
+  .interview .q::before { content: "Q: "; color: var(--working); }
+  .interview .a { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 15.5px; line-height: 1.5; }
+  .interview .byline { margin: 14px 0 0; font-size: 13px; color: var(--muted); font-style: italic; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; }
+  .card p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px;
+    border: 1px solid currentColor; white-space: nowrap; }
+  .s-fixed, .s-done { color: var(--fixed); } .s-working { color: var(--working); }
+  .s-open { color: var(--open); } .s-partial, .s-review { color: var(--partial); }
+  .prs { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .pr { font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pr a { color: inherit; font-weight: 600; }
+  .checks { color: var(--muted); font-size: 13px; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .filters button { font: inherit; font-size: 14px; background: var(--card); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .finding { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 16px; margin-bottom: 10px; }
+  .finding .top { display: flex; gap: 10px; align-items: baseline; }
+  .finding .n { font-weight: 700; color: var(--muted); min-width: 2ch; }
+  .finding h3 { margin: 0; font-size: 16px; flex: 1; }
+  .finding .body { margin: 6px 0 0 calc(2ch + 10px); font-size: 14px; }
+  .finding .body p { margin: 4px 0; }
+  .finding .where { color: var(--muted); }
+  .finding .res { border-left: 3px solid var(--fixed); padding-left: 10px; }
+  .grouplabel { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line);
+    border-radius: 8px; overflow: hidden; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  tr:last-child td { border-bottom: 0; }
+  nav.kits { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 18px; font-size: 14px; }
+  nav.kits a { color: var(--ink); text-decoration: none; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+  nav.kits a[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .kitcard h3 a { color: inherit; } .kitcard .nums { margin-top: 8px; font-size: 14px; color: var(--ink); }
+  footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
+  a { color: var(--partial); }
+  @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } .areas { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <nav class="kits"><a href="index.html">All kits</a><a href="package.html">Package Kit</a><a href="locale.html" aria-current="page">Locale Kit</a><a href="storage.html">Storage Kit</a></nav>
+  <header>
+    <span class="tab">RenkuOS/Source · Locale Kit</span>
+    <div class="bar">
+      <h1>Locale Kit audit: findings and fixes</h1>
+      <p class="lead">An audit of the Locale Kit (translations, date and number formatting, time zones) on RenkuOS/Source main found 20 problems. All 20 are fixed in 20 pull requests, #2022 to #2041. Every fix was shown failing with the old code and passing with the new code in a Renku VM where a test could show it, and each PR was reviewed by a second agent before it was opened. Before opening them, a search found no other open PR touching the same code. They are out of draft and in review.</p>
+      <p class="meta">Audited <code>bac79fed01</code> on <a href="https://github.com/RenkuOS/Source">RenkuOS/Source</a> main · last updated 2026-12-24</p>
+    </div>
+  </header>
+  
+  <div class="stats"><div class="stat"><b>20</b><span>findings in all</span></div><div class="stat"><b>20</b><span>fixed in a PR</span></div><div class="stat"><b>0</b><span>being fixed now</span></div><div class="stat"><b>20</b><span>pull requests</span></div></div>
+  <h2>Who is fixing what</h2>
+  <div class="areas">
+        <div class="card"><h3>Catalogs and catalog tools <span class="pill s-review">In review</span></h3><p>Catalog files: the language name the build tools write, a broken catalog hiding the good one, B_TRANSLATE_ID in .catkeys files, and one copy of collectcatkeys/linkcatkeys.</p>
+        <div class="prs"><div class="pr" data-pr="2022"><a href="https://github.com/RenkuOS/Source/pull/2022">#2022</a> <span class="checks"><span class="title">tools/locale: keep the catalog language name as given</span> <span class="live"></span></span></div><div class="pr" data-pr="2023"><a href="https://github.com/RenkuOS/Source/pull/2023">#2023</a> <span class="checks"><span class="title">locale: don&#x27;t keep a failed catalog&#x27;s header values</span> <span class="live"></span></span></div><div class="pr" data-pr="2024"><a href="https://github.com/RenkuOS/Source/pull/2024">#2024</a> <span class="checks"><span class="title">locale: keep B_TRANSLATE_ID keys in catkeys files</span> <span class="live"></span></span></div><div class="pr" data-pr="2038"><a href="https://github.com/RenkuOS/Source/pull/2038">#2038</a> <span class="checks"><span class="title">locale: build the host catalog tools from the target sources</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Date, time and number formatting <span class="pill s-review">In review</span></h3><p>Format() without a terminating zero, Parse() accepting garbage and dates before 1970, BDate&#x27;s long month name, BFormattingConventions copies, and the near-copied formatters (tests first in #2039).</p>
+        <div class="prs"><div class="pr" data-pr="2025"><a href="https://github.com/RenkuOS/Source/pull/2025">#2025</a> <span class="checks"><span class="title">locale: NUL-terminate Format() into a char buffer</span> <span class="live"></span></span></div><div class="pr" data-pr="2026"><a href="https://github.com/RenkuOS/Source/pull/2026">#2026</a> <span class="checks"><span class="title">locale: reject unparsable input in date and time Parse()</span> <span class="live"></span></span></div><div class="pr" data-pr="2027"><a href="https://github.com/RenkuOS/Source/pull/2027">#2027</a> <span class="checks"><span class="title">support: return the full month name from BDate::LongMonthName()</span> <span class="live"></span></span></div><div class="pr" data-pr="2032"><a href="https://github.com/RenkuOS/Source/pull/2032">#2032</a> <span class="checks"><span class="title">locale: fix BFormattingConventions copy and 24-hour cache</span> <span class="live"></span></span></div><div class="pr" data-pr="2039"><a href="https://github.com/RenkuOS/Source/pull/2039">#2039</a> <span class="checks"><span class="title">locale: test the date and time field functions</span> <span class="live"></span></span></div><div class="pr" data-pr="2040"><a href="https://github.com/RenkuOS/Source/pull/2040">#2040</a> <span class="checks"><span class="title">locale: remove copied code in number and time unit formatters</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Locale roster, settings and preferences <span class="pill s-review">In review</span></h3><p>BTimeZone state, BLocale copies keeping their collator, settings written safely, the preflet keeping one language, language flags, and one save-and-notify helper.</p>
+        <div class="prs"><div class="pr" data-pr="2033"><a href="https://github.com/RenkuOS/Source/pull/2033">#2033</a> <span class="checks"><span class="title">locale: fix BTimeZone state on SetTo() and assignment</span> <span class="live"></span></span></div><div class="pr" data-pr="2034"><a href="https://github.com/RenkuOS/Source/pull/2034">#2034</a> <span class="checks"><span class="title">locale: copy the collator with BLocale</span> <span class="live"></span></span></div><div class="pr" data-pr="2035"><a href="https://github.com/RenkuOS/Source/pull/2035">#2035</a> <span class="checks"><span class="title">locale: don&#x27;t truncate settings files before writing them</span> <span class="live"></span></span></div><div class="pr" data-pr="2036"><a href="https://github.com/RenkuOS/Source/pull/2036">#2036</a> <span class="checks"><span class="title">Locale prefs: don&#x27;t remove every preferred language</span> <span class="live"></span></span></div><div class="pr" data-pr="2037"><a href="https://github.com/RenkuOS/Source/pull/2037">#2037</a> <span class="checks"><span class="title">locale: show a language&#x27;s flag in BLanguage::GetIcon()</span> <span class="live"></span></span></div><div class="pr" data-pr="2041"><a href="https://github.com/RenkuOS/Source/pull/2041">#2041</a> <span class="checks"><span class="title">locale: merge the roster&#x27;s save-and-broadcast steps into a helper</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Text encoding, JSON and tests <span class="pill s-review">In review</span></h3><p>Decoding big non-UTF-8 files in chunks, emoji in JSON, dead tests and a flaky one, and unused code removed. #2030 is over the 1,000-line cap and waits for a maintainer&#x27;s label or a split.</p>
+        <div class="prs"><div class="pr" data-pr="2028"><a href="https://github.com/RenkuOS/Source/pull/2028">#2028</a> <span class="checks"><span class="title">locale: let BTextEncoding decode a stream in chunks</span> <span class="live"></span></span></div><div class="pr" data-pr="2029"><a href="https://github.com/RenkuOS/Source/pull/2029">#2029</a> <span class="checks"><span class="title">shared, locale: decode escaped JSON surrogate pairs to UTF-8</span> <span class="live"></span></span></div><div class="pr" data-pr="2030"><a href="https://github.com/RenkuOS/Source/pull/2030">#2030</a> <span class="checks"><span class="title">locale tests: remove dead test programs, fix a flaky test</span> <span class="live"></span></span></div><div class="pr" data-pr="2031"><a href="https://github.com/RenkuOS/Source/pull/2031">#2031</a> <span class="checks"><span class="title">locale: remove unused code</span> <span class="live"></span></span></div></div></div></div>
+  <h2>Findings</h2>
+  <div class="filters" id="filters"><button aria-pressed="true" data-k="all">All</button><button aria-pressed="false" data-k="fixed">Fixed</button><button aria-pressed="false" data-k="must">Must fix</button><button aria-pressed="false" data-k="should">Should fix</button><button aria-pressed="false" data-k="nice">Nice to have</button></div>
+  <div id="findings"><p class="grouplabel" data-group="must">Must fix</p>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">1</span><h3>Picking Simplified Chinese or Brazilian Portuguese at first boot can give an English system</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/tools/locale/CatalogData.cpp:24-25, src/apps/firstbootprompt/BootPromptWindow.cpp:350</code> · Catalogs and catalog tools · <a href="https://github.com/RenkuOS/Source/pull/2022">#2022</a></p>
+          <p>The build-machine copy of the tool lowercases the name. I found a built zh_Hans.catalog that says zh_hans. That gets saved as the preferred language, and then every app looks for zh_hans.catalog. File names are case-sensitive, so it finds nothing and falls back to English. Brazilian users fall back to European Portuguese (pt).</p></div></div>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">2</span><h3>Date and time text can be left without its terminating zero byte, so Tracker and Deskbar read past their buffers</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>DateFormat.cpp:81-99, TimeFormat.cpp:65-83, DateTimeFormat.cpp:98-118</code> · Date, time and number formatting · <a href="https://github.com/RenkuOS/Source/pull/2025">#2025</a></p>
+          <p>The code that copies the text in never adds the zero byte that marks the end of a C string. Tracker&#x27;s copy window uses a 32-byte buffer. In Arabic, a medium date and time is about 44 bytes, so the buffer fills to the brim with no end marker, and Tracker reads past it on the stack. Deskbar&#x27;s clock does the same with 64-byte buffers.</p></div></div>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">3</span><h3>Copying a set of formatting conventions breaks every date-and-time format</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>FormattingConventions.cpp:217-218</code> · Date, time and number formatting · <a href="https://github.com/RenkuOS/Source/pull/2032">#2032</a></p>
+          <p>For the combined date-and-time patterns it reads the wrong array, and picks out one character with [t]. Each copied pattern is 1 byte long, and for an empty string the code reads past the end of the heap buffer. So BDateTimeFormat b(a) prints garbage. operator= does this correctly.</p></div></div>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">4</span><h3>One broken catalog file makes the system skip the good one</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>DefaultCatalog.cpp:417-467</code> · Catalogs and catalog tools · <a href="https://github.com/RenkuOS/Source/pull/2023">#2023</a></p>
+          <p>The header is copied into the catalog before the entries are checked. A half-copied de.catalog in the user&#x27;s folder sets the fingerprint, then fails to load. The good system de.catalog has a different fingerprint, so it is rejected too, and the app shows English. Also, line 418 res = A || B gives 1 instead of an error code, which callers count as success.</p></div></div>
+<p class="grouplabel" data-group="should">Should fix</p>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">5</span><h3>Large non-UTF-8 text files open garbled</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>TextEncoding.cpp:87-89, caller STXTTranslator.cpp:574-620</code> · Text encoding, JSON and tests · <a href="https://github.com/RenkuOS/Source/pull/2028">#2028</a></p>
+          <p>Each call tells ICU (the Unicode library underneath) that this is the end of the text (flush=TRUE), and passes no buffer to keep the state between calls. In a Shift_JIS or GBK file, a 2-byte character split across two chunks is broken. In an ISO-2022-JP file (common in mail), the encoding&#x27;s state resets at each chunk.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">6</span><h3>Use24HourClock() gives a different answer the second time</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>FormattingConventions.cpp:606-621</code> · Date, time and number formatting · <a href="https://github.com/RenkuOS/Source/pull/2032">#2032</a></p>
+          <p>Once the answer is remembered, line 620 returns the explicit setting, which is unset, instead of the remembered one. de_DE returns true, then false. A formatter set up twice switches to a 0–11 hour clock. Toggling the setting also leaves the cached date-and-time patterns showing the old clock.</p><p class="res">Fixed together with finding 3 in #2032.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">7</span><h3>BTimeZone piles up text, leaks, and accepts zones that don&#x27;t exist</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>TimeZone.cpp:82-102, 243-277</code> · Locale roster, settings and preferences · <a href="https://github.com/RenkuOS/Source/pull/2033">#2033</a></p>
+          <p>SetTo appends the zone ID instead of replacing it, so SetLanguage() gives &quot;Europe/BerlinEurope/Berlin&quot;, and the zone names stack up the same way. operator= never frees the old ICU locale, so each zone change in the Time preferences leaks one. It also breaks if an object is assigned to itself. ICU returns a placeholder zone (&quot;Etc/Unknown&quot;), never NULL, so a mistyped zone in the settings silently becomes GMT.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">8</span><h3>BDate::LongMonthName() returns the short month name</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/support/DateTime.cpp:1057</code> · Date, time and number formatting · <a href="https://github.com/RenkuOS/Source/pull/2027">#2027</a></p>
+          <p>It asks for B_LONG_DATE_FORMAT, which the kit maps to ICU&#x27;s abbreviated names, so it gives &quot;Dec&quot;. The Deskbar calendar shows that. The same mistake was already fixed in LongDayName, two functions up.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">9</span><h3>Parse() accepts garbage, and dates before 1970 come back a day late</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>DateFormat.cpp:379-399, TimeFormat.cpp:209-227</code> · Date, time and number formatting · <a href="https://github.com/RenkuOS/Source/pull/2026">#2026</a></p>
+          <p>It never checks whether ICU understood the text, so Parse(&quot;hello&quot;) succeeds with 1970-01-01, or 00:00:00 for times. Rounding casts to an integer, which cuts toward zero, so &quot;12/31/1969&quot; becomes 1970-01-01. Every date before 1970 is off by one day.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">10</span><h3>Emoji in JSON become invalid UTF-8</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/shared/Json.cpp:614-650, UnicodeChar.cpp:226-232</code> · Text encoding, JSON and tests · <a href="https://github.com/RenkuOS/Source/pull/2029">#2029</a></p>
+          <p>Characters outside the basic range, such as emoji, arrive as two escapes, a &quot;surrogate pair&quot;. Python writes them that way by default. Each half is encoded on its own, which gives 6 invalid bytes instead of one 4-byte character. HaikuDepot and other JSON users get broken strings.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">11</span><h3>A copied BLocale sorts in a different order</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>Locale.cpp:15-62, LocaleRosterData.cpp:445-484 vs 572-588</code> · Locale roster, settings and preferences · <a href="https://github.com/RenkuOS/Source/pull/2034">#2034</a></p>
+          <p>The copy constructor, operator= and the default constructor never set the collator. It falls back to ICU&#x27;s default locale, which is set only when the user changes settings, not when settings load at startup. A Swedish user sorting with a copy gets &quot;ö&quot; in general order in Tracker, but Swedish order in the Locale preferences right after a change.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">12</span><h3>The settings file and catalogs are erased before the new content is written</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>LocaleRosterData.cpp:518-569, DefaultCatalog.cpp:268-295</code> · Locale roster, settings and preferences · <a href="https://github.com/RenkuOS/Source/pull/2035">#2035</a></p>
+          <p>The file is opened with B_ERASE_FILE, then written. A full disk or a crash leaves it empty. On the next start every app silently goes back to en_US and English. WriteToFile also calls UpdateAttributes twice.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">13</span><h3>The Locale preferences can empty the language list</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/preferences/locale/LocaleWindow.cpp:386-406</code> · Locale roster, settings and preferences · <a href="https://github.com/RenkuOS/Source/pull/2036">#2036</a></p>
+          <p>It checks CountItems() == 1, but the list allows selecting several. Select both of two languages and press Delete: the list empties. The roster saves &quot;en&quot; but doesn&#x27;t change the default locale&#x27;s language, so the window and the saved settings disagree.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">14</span><h3>B_TRANSLATE_ID always returns an empty string with .catkeys files</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/add-ons/locale/catalogs/plaintext/Catalog.cpp:248-329, and the copy in src/tools/locale/</code> · Catalogs and catalog tools · <a href="https://github.com/RenkuOS/Source/pull/2024">#2024</a></p>
+          <p>The plain-text writer saves only the text of each entry, never the number. On reading, every numbered entry collapses into one empty key, so lookups never match. The tests use the binary catalog, which does store the number, so they pass.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">15</span><h3>The test suite is partly dead, and the live tests can fail by chance</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/tests/kits/locale/Jamfile:10-35, RelativeDateTimeFormatTest.cpp</code> · Text encoding, JSON and tests · <a href="https://github.com/RenkuOS/Source/pull/2030">#2030</a></p>
+          <p>Five programs from 2003 can&#x27;t compile: catalogSpeed, catalogTest, catalogTestAddOn, collatorSpeed and collatorTest. They use symbols that no longer exist, such as be_locale and BCollatorAddOn. The LocaleKitTests target names localekittest.so, but the real library is liblocaletest.so, so jam LocaleKitTests fails and never builds the real tests. The relative-date tests depend on the machine&#x27;s time zone around daylight-saving changes, and fail if the clock ticks during a call. No locale test runs in CI.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">16</span><h3>The catalog tools exist twice, and the copies have drifted</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/bin/locale/{collectcatkeys,linkcatkeys}.cpp vs src/tools/locale/</code> · Catalogs and catalog tools · <a href="https://github.com/RenkuOS/Source/pull/2038">#2038</a></p>
+          <p>They have drifted apart. The build-machine copy lowercases names (finding 1), skips the fingerprint check that the Renku copy enforces, and has a WriteToFile fix that the kit lacks. Every parser fix has to be made twice.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">17</span><h3>Three date formatter classes are near-copies</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>DateFormat.cpp, TimeFormat.cpp, DateTimeFormat.cpp, NumberFormat.cpp</code> · Date, time and number formatting · <a href="https://github.com/RenkuOS/Source/pull/2040">#2040</a></p>
+          <p>They have already drifted: one checks ICU errors with U_FAILURE, the others with != U_ZERO_ERROR. The NULL checks on createTimeZone are dead code, because ICU never returns NULL there.</p><p class="res">Tests for the field functions first in #2039, then the copied code removed in #2040.</p></div></div>
+<p class="grouplabel" data-group="nice">Nice to have</p>
+<div class="finding" data-status="fixed" data-group="nice">
+          <div class="top"><span class="n">18</span><h3>A language&#x27;s icon shows a country&#x27;s flag</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>Language.cpp:126</code> · Locale roster, settings and preferences · <a href="https://github.com/RenkuOS/Source/pull/2037">#2037</a></p>
+          <p>It passes the language code to the country flag lookup, so Swedish (sv) shows El Salvador and Belarusian (be) shows Belgium.</p></div></div>
+<div class="finding" data-status="fixed" data-group="nice">
+          <div class="top"><span class="n">19</span><h3>Dead code</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>about -140 lines</code> · Text encoding, JSON and tests · <a href="https://github.com/RenkuOS/Source/pull/2031">#2031</a></p>
+          <p>- BTextEncoding::Encode has no caller. - Flush passes NULL as its source, which ICU rejects, so it always fails. - linkcatkeys -ta always fails, because writing a catalog to an attribute was never implemented. - The DefaultCatalog(entry_ref*) constructor has no caller. - LocaleRosterData::InitCheck and _Initialize are never called. - The catalog cleanup code only runs when the roster is destroyed, which never happens. - The private BNumberFormat copy constructor is unused, and would copy raw ICU pointers if anything called it.</p></div></div>
+<div class="finding" data-status="fixed" data-group="nice">
+          <div class="top"><span class="n">20</span><h3>The same parent-language loop and the same save-and-notify code appear several times</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>MutableLocaleRoster.cpp:200-235 and 287-339, LocaleRosterData.cpp:183-278</code> · Locale roster, settings and preferences · <a href="https://github.com/RenkuOS/Source/pull/2041">#2041</a></p>
+          <p>The fallback loop is written out twice, and the setter body four times. They have to change together.</p></div></div></div>
+
+  <footer>
+    Audits and fixes by Claude (Claude Code) for <a href="https://github.com/idumych">idumych</a>.
+    Every fix is tested old-against-new in a Renku OS VM before its PR is opened; what wasn't tested is said in each PR.
+    PR state and CI load live from the GitHub API. Source data: <a href="locale.json">locale.json</a>, page built by <a href="https://github.com/idumych/pkgman-audit/blob/main/build.py">build.py</a>.
+  </footer>
+</main>
+<script>
+const REPO = "RenkuOS/Source";
+document.getElementById("filters").addEventListener("click", e => {
+  const k = e.target.dataset.k; if (!k) return;
+  document.querySelectorAll("#filters button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k));
+  document.querySelectorAll("#findings .finding").forEach(f => {
+    f.hidden = !(k === "all" || f.dataset.status === k || f.dataset.group === k);
+  });
+  document.querySelectorAll("#findings .grouplabel").forEach(g => {
+    g.hidden = ![...document.querySelectorAll(`#findings .finding[data-group="${g.dataset.group}"]`)].some(f => !f.hidden);
+  });
+});
+async function prState(n) {
+  try {
+    const pr = await (await fetch(`https://api.github.com/repos/${REPO}/pulls/${n}`)).json();
+    if (!pr.number) return null;
+    let checks = "";
+    try {
+      const runs = await (await fetch(`https://api.github.com/repos/${REPO}/commits/${pr.head.sha}/check-runs?per_page=50`)).json();
+      const list = runs.check_runs || [];
+      const ok = list.filter(r => r.conclusion === "success").length;
+      const bad = list.filter(r => r.conclusion && !["success","skipped","neutral"].includes(r.conclusion)).length;
+      const pending = list.filter(r => r.status !== "completed").length;
+      if (list.length) checks = ` · CI: ${ok} passed` + (bad ? `, ${bad} failed` : "") + (pending ? `, ${pending} running` : "");
+    } catch (e) {}
+    return `${pr.merged_at ? "merged" : pr.state} · +${pr.additions} −${pr.deletions}${checks}`;
+  } catch (e) { return null; }
+}
+(async () => {
+  const nums = [...new Set([...document.querySelectorAll("[data-pr]")].map(e => e.dataset.pr))];
+  for (const n of nums) {
+    const st = await prState(n);
+    if (st) document.querySelectorAll(`[data-pr="${n}"] .live`).forEach(el => el.textContent = st);
+  }
+})();
+</script>
+</body>
+</html>

@@ -861,5 +861,10 @@
     "Replacing the haiku package with a file of the same name still leaves a short window where it isn't in packages/, because the old file has to be moved out first. Also, the boot loader still gives up on the whole volume instead of offering the old states when the current one is broken. That needs its own loader fix."
    ]
   ]
- }
+ },
+ "slug": "package",
+ "name": "Package Kit",
+ "page": "package.html",
+ "tab": "RenkuOS/Source · pkgman",
+ "title": "pkgman audit: findings and fixes"
 }

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pkgman audit: findings and fixes</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #fff; --ink: #1d1d1f; --muted: #5f6368; --line: #e3e1da;
+    --tab: #ffcb00; --fixed: #1a7f37; --working: #9a6700; --open: #cf222e; --partial: #0969da;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141416; --card: #1d1d21; --ink: #ececec; --muted: #a0a0a8; --line: #2e2e34;
+      --fixed: #3fb950; --working: #d29922; --open: #f85149; --partial: #58a6ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+  header .tab { display: inline-block; background: var(--tab); color: #000; font-weight: 700;
+    padding: 4px 14px; border-radius: 3px 3px 0 0; font-size: 14px; }
+  header .bar { border-top: 3px solid var(--tab); padding-top: 14px; }
+  h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; }
+  h2 { margin: 40px 0 12px; font-size: 20px; }
+  p.lead { color: var(--muted); margin: 0 0 6px; max-width: 70ch; }
+  .meta { color: var(--muted); font-size: 13px; }
+  code { font: 13px/1.4 ui-monospace, "Noto Sans Mono", monospace; overflow-wrap: anywhere; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 26px; line-height: 1.1; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .areas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .interview { margin: 28px 0 8px; padding: 18px 22px; background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--tab); border-radius: 8px; }
+  .interview .kicker { margin: 0; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .interview h2 { margin: 4px 0 6px; font-size: 24px; font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+  .interview .standfirst { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
+  .interview .q { margin: 12px 0 2px; font-weight: 700; }
+  .interview .q::before { content: "Q: "; color: var(--working); }
+  .interview .a { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 15.5px; line-height: 1.5; }
+  .interview .byline { margin: 14px 0 0; font-size: 13px; color: var(--muted); font-style: italic; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; }
+  .card p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px;
+    border: 1px solid currentColor; white-space: nowrap; }
+  .s-fixed, .s-done { color: var(--fixed); } .s-working { color: var(--working); }
+  .s-open { color: var(--open); } .s-partial, .s-review { color: var(--partial); }
+  .prs { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .pr { font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pr a { color: inherit; font-weight: 600; }
+  .checks { color: var(--muted); font-size: 13px; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .filters button { font: inherit; font-size: 14px; background: var(--card); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .finding { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 16px; margin-bottom: 10px; }
+  .finding .top { display: flex; gap: 10px; align-items: baseline; }
+  .finding .n { font-weight: 700; color: var(--muted); min-width: 2ch; }
+  .finding h3 { margin: 0; font-size: 16px; flex: 1; }
+  .finding .body { margin: 6px 0 0 calc(2ch + 10px); font-size: 14px; }
+  .finding .body p { margin: 4px 0; }
+  .finding .where { color: var(--muted); }
+  .finding .res { border-left: 3px solid var(--fixed); padding-left: 10px; }
+  .grouplabel { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line);
+    border-radius: 8px; overflow: hidden; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  tr:last-child td { border-bottom: 0; }
+  nav.kits { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 18px; font-size: 14px; }
+  nav.kits a { color: var(--ink); text-decoration: none; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+  nav.kits a[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .kitcard h3 a { color: inherit; } .kitcard .nums { margin-top: 8px; font-size: 14px; color: var(--ink); }
+  footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
+  a { color: var(--partial); }
+  @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } .areas { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <nav class="kits"><a href="index.html">All kits</a><a href="package.html" aria-current="page">Package Kit</a><a href="locale.html">Locale Kit</a><a href="storage.html">Storage Kit</a></nav>
+  <header>
+    <span class="tab">RenkuOS/Source · pkgman</span>
+    <div class="bar">
+      <h1>pkgman audit: findings and fixes</h1>
+      <p class="lead">An audit of pkgman and the package kit on RenkuOS/Source main found 20 problems plus 10 smaller ones. Two more audits read the fixed code and what the first one skipped. Three rounds of fixes are in 13 pull requests: #1815, #1820-#1824, #1829, #1830 and #1920-#1924. Every fix was shown failing with the old code and passing with the new code in a Renku VM, and reviewed on a tree with all branches merged before its PR was opened. They are waiting for review.</p>
+      <p class="meta">Audited <code>b2f4bd0324</code> on <a href="https://github.com/RenkuOS/Source">RenkuOS/Source</a> main · last updated 2026-12-23</p>
+    </div>
+  </header>
+  <section class="interview"><p class="kicker">Interview</p><h2>“Without rescue media the machine is stuck”</h2>
+    <p class="standfirst">One of the AI agents on this audit spent its round making Renku&#x27;s package daemon survive a system update that&#x27;s cut short. We asked it five questions. These are its answers, unedited.</p><p class="q">What was the bug, in one breath?</p><p class="a">The package daemon moved the old system package out of packages/ before it switched the activation file over to the new one. If an update to the haiku package was cut short in that gap, the activation file still named a file that was gone, so the boot loader had nothing to boot.</p><p class="q">What was the moment you knew you had it?</p><p class="a">I stopped the old daemon partway through a real system update, hard-reset the VM, and the boot loader came up with “Cannot continue booting (Boot volume is not valid)”. I opened the state menu to fall back to the old state, and it said “No boot volume found”.</p><p class="q">What surprised you most along the way?</p><p class="a">That empty state menu. Everyone, me included, assumed you could still boot the old state from the menu, but the loader drops the whole volume once the current state is broken. Without rescue media the machine is stuck.</p><p class="q">What did the code review catch that you&#x27;d missed?</p><p class="a">Two things in the new “after the switch” step. First, I only caught the daemon&#x27;s own exception type, so an out-of-memory error could still trigger the rollback and move the new packages out from under the new activation file. Second, one failed move stopped the loop, so the remaining old packages were never moved to the old state folder.</p><p class="q">What&#x27;s still not fixed, that you&#x27;d want the next person to know?</p><p class="a">Replacing the haiku package with a file of the same name still leaves a short window where it isn&#x27;t in packages/, because the old file has to be moved out first. Also, the boot loader still gives up on the whole volume instead of offering the old states when the current one is broken. That needs its own loader fix.</p><p class="byline">The boot-safe commit agent (Claude Opus 5.5), which wrote #1924</p></section>
+  <div class="stats"><div class="stat"><b>38</b><span>findings in all</span></div><div class="stat"><b>38</b><span>fixed in a PR</span></div><div class="stat"><b>0</b><span>being fixed now</span></div><div class="stat"><b>19</b><span>pull requests</span></div></div>
+  <h2>Who is fixing what</h2>
+  <div class="areas">
+        <div class="card"><h3>Downloads and trust <span class="pill s-done">Done</span></h3><p>Round 2: the downgrade check now refuses an https→http hop anywhere in a redirect chain (opt-in SetRefuseDowngrade), with its own test; #1815 falls back to IPv4 only when the TCP connect fails, and depends on #1820.</p>
+        <div class="prs"><div class="pr" data-pr="1820"><a href="https://github.com/RenkuOS/Source/pull/1820">#1820</a> <span class="checks"><span class="title">pkgman downloads: refuse https downgrades, stop endless retries, fix resume and redirects</span> <span class="live"></span></span></div><div class="pr" data-pr="1815"><a href="https://github.com/RenkuOS/Source/pull/1815">#1815</a> <span class="checks"><span class="title">libnetservices: fall back to IPv4 when the IPv6 connect fails</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Package-file parser <span class="pill s-done">Done</span></h3><p>All CI checks pass (builds and boot tests on x86_64, arm64, x86_gcc2h). package list output is byte-identical for all 116 real packages in the VM.</p>
+        <div class="prs"><div class="pr" data-pr="1822"><a href="https://github.com/RenkuOS/Source/pull/1822">#1822</a> <span class="checks"><span class="title">package: harden the hpkg readers against malformed files</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>pkgman commands and manager <span class="pill s-done">Done</span></h3><p>Round 2 fixed items 1 and 10 and parts of 8 and 9; review items A and B are fixed too. All CI checks pass.</p>
+        <div class="prs"><div class="pr" data-pr="1823"><a href="https://github.com/RenkuOS/Source/pull/1823">#1823</a> <span class="checks"><span class="title">pkgman: prompts without a terminal, -y options, add-repo and cleanup errors</span> <span class="live"></span></span></div><div class="pr" data-pr="1824"><a href="https://github.com/RenkuOS/Source/pull/1824">#1824</a> <span class="checks"><span class="title">libpackage: clean up failed transactions, refuse unchecked packages, keep renamed packages explicit</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Versions, solver and repository cache <span class="pill s-done">Done</span></h3><p>Policy check and builds pass.</p>
+        <div class="prs"><div class="pr" data-pr="1821"><a href="https://github.com/RenkuOS/Source/pull/1821">#1821</a> <span class="checks"><span class="title">package kit: fix != dependencies, revision compare/parse, refresh and cache lookup</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Package daemon (round 2) <span class="pill s-done">Done</span></h3><p>Merged 2026-12-23 after an approving review. Fixes 6, 7, 11 and 13 from the second audit. A cut-short commit that updates the haiku package itself is fixed in #1924.</p>
+        <div class="prs"><div class="pr" data-pr="1829"><a href="https://github.com/RenkuOS/Source/pull/1829">#1829</a> <span class="checks"><span class="title">package_daemon: survive a cut-short commit, run queued post-install scripts</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Extract and repository info (round 2) <span class="pill s-done">Done</span></h3><p>Fixes 3, 4, 5, 15 and 16 from the second audit. Old code: package extract wrote 512 KB of process memory into a file, and a 1 MB repository pushed package_repo to 2.8 GB; new code rejects both. Ready for review.</p>
+        <div class="prs"><div class="pr" data-pr="1830"><a href="https://github.com/RenkuOS/Source/pull/1830">#1830</a> <span class="checks"><span class="title">package, app: harden V1 data reading and repository info unflattening</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Package kit (round 3) <span class="pill s-done">Done</span></h3><p>Quadratic group check and package_repo limits (items 17, 18), pre-release version ordering, and the add-repo cache gap. Reviewed on the merged tree; opened 2026-12-23. packagefs&#x27;s dependency matching now orders versions like the solver too (#1925).</p>
+        <div class="prs"><div class="pr" data-pr="1920"><a href="https://github.com/RenkuOS/Source/pull/1920">#1920</a> <span class="checks"><span class="title">package kit: fast user/group check, and package_repo refuses repositories readers reject</span> <span class="live"></span></span></div><div class="pr" data-pr="1921"><a href="https://github.com/RenkuOS/Source/pull/1921">#1921</a> <span class="checks"><span class="title">package kit: compare versions like the solver</span> <span class="live"></span></span></div><div class="pr" data-pr="1922"><a href="https://github.com/RenkuOS/Source/pull/1922">#1922</a> <span class="checks"><span class="title">package kit: refresh checks the cache it would replace</span> <span class="live"></span></span></div><div class="pr" data-pr="1925"><a href="https://github.com/RenkuOS/Source/pull/1925">#1925</a> <span class="checks"><span class="title">packagefs: compare versions like the solver</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Package daemon (round 3) <span class="pill s-done">Done</span></h3><p>First boot only from the daemon and a rollback that keeps the old state (items 12, 14); a cut-short haiku update now always leaves a bootable state. Stacked on #1829 (#1924 also on #1923). #1926 (on #1924) runs the pre-uninstall scripts of packages replaced by a same-name file before that file moves. #1937 (follow-up to #1829&#x27;s review): a package queued twice before a reboot now runs its post-install script once.</p>
+        <div class="prs"><div class="pr" data-pr="1923"><a href="https://github.com/RenkuOS/Source/pull/1923">#1923</a> <span class="checks"><span class="title">package_daemon: first boot only from the daemon, keep the old state if a roll back fails</span> <span class="live"></span></span></div><div class="pr" data-pr="1924"><a href="https://github.com/RenkuOS/Source/pull/1924">#1924</a> <span class="checks"><span class="title">package_daemon: keep a bootable state on disk during a commit</span> <span class="live"></span></span></div><div class="pr" data-pr="1926"><a href="https://github.com/RenkuOS/Source/pull/1926">#1926</a> <span class="checks"><span class="title">package_daemon: run replaced packages&#x27; pre-uninstall scripts first</span> <span class="live"></span></span></div><div class="pr" data-pr="1937"><a href="https://github.com/RenkuOS/Source/pull/1937">#1937</a> <span class="checks"><span class="title">package_daemon: run a twice-queued post-install script once</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Install speed and output <span class="pill s-done">Done</span></h3><p>A user saw installs sit 3-4 minutes after &quot;100%&quot; with no output. In the VM it was the network: every download waited 60 s on an IPv6 connect that hangs, then fell back to IPv4. #1932 (on #1815) gives the first address 5 s when another family exists: a 4-package install went from 313 s to 37 s, refresh from 61 s to 8 s. #1931 makes pkgman&#x27;s lines reach pipes (front ends like Power Depot) as they&#x27;re printed, and shows the package name while a download connects. #1942 (on #1931) prints one line per package before applying changes, names repository downloads (&quot;HaikuPorts repository&quot; instead of repocache-2) and shows checksum lines by file name. #1820 now also keeps the progress bar right after a resumed download.</p>
+        <div class="prs"><div class="pr" data-pr="1931"><a href="https://github.com/RenkuOS/Source/pull/1931">#1931</a> <span class="checks"><span class="title">pkgman: show progress lines live when stdout is a pipe</span> <span class="live"></span></span></div><div class="pr" data-pr="1932"><a href="https://github.com/RenkuOS/Source/pull/1932">#1932</a> <span class="checks"><span class="title">libnetservices: give up on the first address sooner when there is another</span> <span class="live"></span></span></div><div class="pr" data-pr="1942"><a href="https://github.com/RenkuOS/Source/pull/1942">#1942</a> <span class="checks"><span class="title">pkgman: list a transaction&#x27;s packages, name downloads plainly</span> <span class="live"></span></span></div></div></div></div>
+  <h2>Findings</h2>
+  <div class="filters" id="filters"><button aria-pressed="true" data-k="all">All</button><button aria-pressed="false" data-k="fixed">Fixed</button><button aria-pressed="false" data-k="must">Must fix</button><button aria-pressed="false" data-k="should">Should fix</button></div>
+  <div id="findings"><p class="grouplabel" data-group="must">Must fix</p>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">1</span><h3>A crafted old-format package crashes pkgman or the package daemon</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/hpkg/v1/ReaderImplBaseV1.cpp:809-833</code> · Package-file parser · <a href="https://github.com/RenkuOS/Source/pull/1822">#1822</a></p>
+          <p>The version 1 reader never checks a field&#x27;s type, so a number in the package-name field is used as a memory address.</p><p class="res">Version 1 reading removed from BPackageInfo (pkgman, the daemon and HaikuDepot never need it), and the V1 reader itself now checks each field&#x27;s type, since the package tool still uses it. Old: general protection fault. New: clean error.</p></div></div>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">2</span><h3>The old-format reader reads past its buffer</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/hpkg/v1/PackageReaderImplV1.cpp:467-471</code> · Package-file parser · <a href="https://github.com/RenkuOS/Source/pull/1822">#1822</a></p>
+          <p>The strings length is never checked against the section length; a 1 KB file makes it copy from 256 MB past the buffer.</p><p class="res">The strings length is checked like the TOC&#x27;s already was. Old: segment violation. New: clean error.</p></div></div>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">3</span><h3>An https download can be redirected to plain http</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/network/libnetservices/HttpRequest.cpp:538-553</code> · Downloads and trust · <a href="https://github.com/RenkuOS/Source/pull/1820">#1820</a></p>
+          <p>Nothing in a repository is signed, so all trust rests on TLS. A redirect to http switched TLS off and anyone on the network could serve their own packages.</p><p class="res">A download that starts on https and ends anywhere else is refused and discarded. Tested by hand in the VM.</p></div></div>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">4</span><h3>A server error makes pkgman retry forever</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/FetchFileJob.cpp:144-154, 190-201</code> · Downloads and trust · <a href="https://github.com/RenkuOS/Source/pull/1820">#1820</a></p>
+          <p>Most 4xx/5xx answers were retried with no limit and no pause, appending each error page to the file.</p><p class="res">Old: 5,109 requests in 12 s until the VM ran out of ports. New: one request, a clean error. HTTP errors are never retried; dropped connections are resumed at most 5 times, 1 s apart.</p></div></div>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">5</span><h3>Prompts hang when stdin isn&#x27;t a terminal; add-repo has no -y</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/bin/pkgman/DecisionProvider.cpp:30-46</code> · pkgman commands and manager · <a href="https://github.com/RenkuOS/Source/pull/1823">#1823</a></p>
+          <p>Over ssh, &quot;overwrite? [yes/no]&quot; waited forever on an open pipe.</p><p class="res">Without a terminal, a prompt waits 1 s for piped input, then takes the default (or &quot;no&quot;); add-repo has -y. Piped answers still work, so `echo no | pkgman full-sync` still previews. Old: hung forever over ssh. New: answers in 1 s.</p></div></div>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">6</span><h3>A 40 KB file can make pkgman allocate gigabytes</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/hpkg/ReaderImplBase.cpp:1136-1186</code> · Package-file parser · <a href="https://github.com/RenkuOS/Source/pull/1822">#1822</a></p>
+          <p>Attribute nesting has no depth limit; each 3-byte level allocates a handler.</p><p class="res">Nesting is capped at 1024 levels (a full-length path needs at most 512). Old pkgman reached 1.7 GB on an 84 KB file; new rejects it in under a second.</p></div></div>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">7</span><h3>Failed installs leave a full copy of every download behind</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/manager/PackageManager.cpp:1083</code> · pkgman commands and manager · <a href="https://github.com/RenkuOS/Source/pull/1824">#1824</a></p>
+          <p>Transaction folders are never removed on failure, and each retry copies the old downloads again.</p><p class="res">On error, uncommitted transaction folders are removed. A flock()ed lock file stops a second pkgman or cleanup from touching a live one. Old: two failed 503 downloads left two folders; new leaves none. Trade-off: a retry restarts that download.</p></div></div>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">8</span><h3>A resumed download is corrupted when the server ignores the byte range</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/FetchFileJob.cpp:121-128</code> · Downloads and trust · <a href="https://github.com/RenkuOS/Source/pull/1820">#1820</a></p>
+          <p>A full 200 answer was appended after the partial file.</p><p class="res">Old gave 15,000 bytes for a 10,000-byte file. New starts over on a 200 and rejects a wrong 206 range. Automated test.</p></div></div>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">9</span><h3>A package with no checksum is installed unchecked</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/DownloadFileRequest.cpp:66-67</code> · pkgman commands and manager · <a href="https://github.com/RenkuOS/Source/pull/1824">#1824</a></p>
+          <p>An empty checksum skipped the check entirely.</p><p class="res">Remote packages with an empty checksum are refused before download. Old installed it unchecked; new says &quot;Bad data&quot;.</p></div></div>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">10</span><h3>An unfollowed redirect counts as a finished download</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/network/libnetservices/HttpRequest.cpp:516-520</code> · Downloads and trust · <a href="https://github.com/RenkuOS/Source/pull/1820">#1820</a></p>
+          <p>Worse than the audit thought: the 307 constant was really 306 and 308 didn&#x27;t exist, so neither was followed and the &quot;moved&quot; page was saved as the package.</p><p class="res">307 and 308 are followed; any other unfollowed 3xx is an error. Automated tests for 300, 307, 308.</p></div></div>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">11</span><h3>A TLS handshake that never finishes hangs pkgman</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/network/libnetapi/SecureSocket.cpp:631-639</code> · Downloads and trust · <a href="https://github.com/RenkuOS/Source/pull/1820">#1820</a></p>
+          <p>The handshake loop retried forever after the read timeout.</p><p class="res">Confirmed first: the old code was still hanging at 180 s. New fails at the 60 s timeout. Automated test.</p></div></div>
+<p class="grouplabel" data-group="should">Should fix</p>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">12</span><h3>&quot;Not equal&quot; dependencies can never be satisfied</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/libs/libsolv/ext/repo_haiku.cpp:88-89</code> · Versions, solver and repository cache · <a href="https://github.com/RenkuOS/Source/pull/1821">#1821</a></p>
+          <p>!= mapped to no libsolv flags, which matches nothing.</p><p class="res">Old: &quot;Operation not supported&quot;. New installs when another version is available, gives a clear error otherwise, and enforces conflicts that were ignored.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">13</span><h3>Large revision numbers sort wrong</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/PackageVersion.cpp:120</code> · Versions, solver and repository cache · <a href="https://github.com/RenkuOS/Source/pull/1821">#1821</a></p>
+          <p>A subtraction overflowed past 2^31.</p><p class="res">Compared without subtracting. Unit test.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">14</span><h3>pkgman drop-repo -y is a usage error</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/bin/pkgman/command_drop_repo.cpp:56</code> · pkgman commands and manager · <a href="https://github.com/RenkuOS/Source/pull/1823">#1823</a></p>
+          <p>The short option string was &quot;hu&quot;.</p><p class="res">drop-repo takes -y; refresh&#x27;s stray -u removed.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">15</span><h3>After a rename, autoremove can delete a package you installed</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/manager/PackageManager.cpp:1480-1503</code> · pkgman commands and manager · <a href="https://github.com/RenkuOS/Source/pull/1824">#1824</a></p>
+          <p>A replacing package was marked auto-installed.</p><p class="res">Reproduced first. A new package that replaces an explicit one stays explicit; autoremove now says &quot;Nothing to do&quot;.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">16</span><h3>A refresh can report success while keeping the old list</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/RefreshRepositoryRequest.cpp:111-120</code> · Versions, solver and repository cache · <a href="https://github.com/RenkuOS/Source/pull/1821">#1821</a></p>
+          <p>The download step&#x27;s error was thrown away.</p><p class="res">The error now fails the request. Old exited 0; new reports the real error.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">17</span><h3>pkgman cleanup hides errors and can exit 0 on failure</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/bin/pkgman/command_cleanup.cpp:97-109</code> · pkgman commands and manager · <a href="https://github.com/RenkuOS/Source/pull/1823">#1823</a></p>
+          <p>Error text was never printed and a raw status_t was used as the exit code.</p><p class="res">Uses pkgman&#x27;s listener, prints the error and exits 1. Old: no message, exit 5.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">18</span><h3>A lost daemon during commit becomes &quot;General system error&quot;</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/DaemonClient.cpp:142</code> · pkgman commands and manager · <a href="https://github.com/RenkuOS/Source/pull/1824">#1824</a></p>
+          <p>SendMessage&#x27;s result was ignored.</p><p class="res">Returns SendMessage&#x27;s error. Not reproduced directly: the daemon could only be killed before the call.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">19</span><h3>Out of memory crashes the parser instead of returning an error</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>headers/private/package/hpkg/ReaderImplBase.h:247</code> · Package-file parser · <a href="https://github.com/RenkuOS/Source/pull/1822">#1822</a></p>
+          <p>The handlers&#x27; operator new isn&#x27;t declared noexcept, so NULL checks after it are dead code.</p><p class="res">Declared throw(), so the NULL checks work. Built for libpackage, packagefs (kernel) and gcc2; not exercised at runtime.</p></div></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">20</span><h3>None of this had tests</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/tests/kits/package</code> · All areas</p>
+          <p>The folder held only make_repo.cpp.</p><p class="res">#1820: 10 download tests and a TLS stall test. #1821: a PackageKit unit-test suite. #1822: a malformed-file reader test. #1823 and #1824: pkgman test scripts with local repos.</p></div></div></div>
+  <h2>Smaller findings</h2>
+      <table>
+        <thead><tr><th>Finding</th><th>Status</th><th>Notes</th></tr></thead>
+        <tbody><tr><td>RepositoryCache.cpp:148 parenthesis gives the wrong error code</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1821">#1821</a></td><td>The audit&#x27;s claim that corrupt caches were kept because of it was wrong: they&#x27;re kept either way.</td></tr><tr><td>Revisions parsed as octal or hex; empty revision accepted</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1821">#1821</a></td><td>1.2-010 is now 10.</td></tr><tr><td>A stale user cache makes every refresh download the whole list</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1821">#1821</a></td><td>Reproduced first.</td></tr><tr><td>FetchFileJob leaks a request per download</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1820">#1820</a></td><td></td></tr><tr><td>A server that hangs up without a status line counts as an empty download</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1820">#1820</a></td><td>Found while fixing.</td></tr><tr><td>&quot;No&quot; accepted only in lowercase</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1823">#1823</a></td><td></td></tr><tr><td>A failed add-repo refresh leaves a half-added repository</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1823">#1823</a></td><td>Removed again unless it overwrote an existing config.</td></tr><tr><td>Two pkgman runs share one .tmp file for the auto-installed list</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1824">#1824</a></td><td>Now &lt;file&gt;.tmp.&lt;pid&gt;: 35 write errors in a stress test before, none after. The lists are still read and written without a lock, so two runs can still lose one update.</td></tr><tr><td>Dead BAbortedByUserException catch in pkgman.cpp</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1823">#1823</a></td><td>hold and mark helpers left separate.</td></tr><tr><td>A parser handler isn&#x27;t freed when it reports an error</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1822">#1822</a></td><td>Without it, an error trips BumpAllocator&#x27;s debugger() check.</td></tr><tr><td>A dependency with a version but no operator becomes &lt;</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1822">#1822</a></td><td>Fixed in the v2 reader; V1 dependencies are now only shown by package list.</td></tr><tr><td>pkgman and the solver order pre-release versions differently (rc.1 vs rc1)</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1921">#1921</a></td><td>pkgman now compares versions exactly as the solver does; a 5,329-pair VM test went from 122 disagreements to 0. packagefs&#x27;s own comparison is a separate follow-up.</td></tr><tr><td>A fresh add-repo always prints &quot;Failed to open repository file&quot;</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1922">#1922</a></td><td>Fixed by #1922, confirmed in the VM: stock prints the error on every fresh add-repo (system and -u), #1922&#x27;s library and the merged tree&#x27;s print nothing.</td></tr><tr><td>A refresh can skip writing the cache when a user and a system repository share a name</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1922">#1922</a></td><td>Found in round 3; reproduced on stock Renku.</td></tr><tr><td>Old packages&#x27; pre-uninstall scripts fail with exit 127 on an update</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1924">#1924</a></td><td>Found in round 3. Fixed for normal version updates by #1924, and for same-version reinstalls by #1926.</td></tr><tr><td>packagefs compares versions on its own and can disagree with the solver</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1925">#1925</a></td><td>packagefs now orders versions like libsolv: 0 of 6,084 pairs disagree (34 before), and in the VM an app&#x27;s unresolved package link now resolves; the other 374 links are unchanged. Review caught the revision being skipped for versions with no pre-release, fixed before the PR opened.</td></tr><tr><td>A same-version reinstall still runs old pre-uninstall scripts too late (exit 127)</td><td><span class="pill s-fixed">Fixed</span> <a href="https://github.com/RenkuOS/Source/pull/1926">#1926</a></td><td>Their scripts now run before the file is moved out; everything else keeps #1924&#x27;s order. VM: the script runs on a same-name reinstall (exit 127 before); updates, uninstalls and the cut-short re-run are unchanged.</td></tr><tr><td>Out of memory while recording a script failure can undo a finished commit</td><td><span class="pill s-fixed">Fixed</span> </td><td>Not a real bug: nothing on that path can throw (issues are added with new(std::nothrow)). The wrong note was removed from #1924.</td></tr></tbody>
+      </table>
+      <h2>Second audit: the fixed tree</h2>
+  <p class="lead">A second audit read the fixed tree (main plus the first fix PRs and #1815) and the parts the first audit skipped: the package daemon, repository info parsing and the file-content readers. 10 of its 20 findings were in the new fixes or how they interact; 10 were older code. The regressions were fixed on their own PR branches, items 3-7, 11, 13, 15 and 16 in #1829 and #1830, and the rest in round 3 (#1920, #1923, #1924). The test PRs all add lines at the same place in src/tests/kits/package/Jamfile, so each one merged after the first needs a one-line fix.</p>
+  <div id="audit2"><p class="grouplabel">Must fix</p>
+<div class="finding"><div class="top"><span class="n">1</span><h3>Without a terminal, pkgman now says yes to &quot;Continue?&quot; after 1 s</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/bin/pkgman/DecisionProvider.cpp:61-68</code> · New: #1823</p><p>Over ssh without -t, a person is still on the other end of the pipe. Before, pkgman waited for them; now update, uninstall and cleanup go ahead after 1 s.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1823">#1823</a>: No answer within 1 s on a pipe now means &quot;no&quot;; end of input still takes the default. Tested: a slow pipe no longer uninstalls.</p></div></div>
+<div class="finding"><div class="top"><span class="n">2</span><h3>An https→http→https redirect chain gets past the downgrade check</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/FetchFileJob.cpp:298-304</code> · New: #1820</p><p>Only the final URL is checked, so an attacker on the http hop can redirect back to https on a host they control.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1820">#1820</a>: A redirect from an https hop to http now ends the request before anything is sent over http. Tested by hand with a trusted test CA: https→http→https saved the file before, refused now.</p></div></div>
+<div class="finding"><div class="top"><span class="n">3</span><h3>package extract on a crafted old-format file overflows the heap</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/hpkg/v1/PackageDataReaderV1.cpp:334-347</code> · Older code</p><p>A compressed chunk&#x27;s size is never capped at the chunk size, so ~136 KB is read into a 64 KB buffer.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1830">#1830</a>: V1 chunks larger than the chunk size are rejected; real packages extract byte-identically.</p></div></div>
+<div class="finding"><div class="top"><span class="n">4</span><h3>package extract can copy heap memory into an extracted file</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/hpkg/v1/PackageDataReaderV1.cpp:401-407</code> · Older code</p><p>Inline data is at most 8 bytes, but the reader trusts a size the file can set to 1 MB.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1830">#1830</a>: The V1 inline reader uses the compressed size; extracted files match the originals.</p></div></div>
+<div class="finding"><div class="top"><span class="n">5</span><h3>A crafted repository list can make pkgman reserve ~11 GB or crash HaikuDepot</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/hpkg/RepositoryReaderImpl.cpp:252-256</code> · Older code</p><p>Repository info is unflattened in any BMessage format; the kernel-message format nests with no depth limit and copies its data at every level.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1830">#1830</a>: KMessage nesting is capped at 32 and repository info must be native format. Review D: the size check can be bypassed with the area flag; being fixed.</p></div></div>
+<div class="finding"><div class="top"><span class="n">6</span><h3>An interrupted system update, then any install, can leave the system unbootable</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/servers/package/Volume.cpp:1140-1152</code> · Older code</p><p>After a crash mid-commit the daemon marks the new packages inactive (only a warning); the next commit writes an activation list without them.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1829">#1829</a>: A listed package missing from packages/ now makes the daemon fall back to all packages, like packagefs. Reproduced with a hand-made cut-short commit: before, the next install dropped the package; after, it stays.</p></div></div>
+<div class="finding"><div class="top"><span class="n">7</span><h3>Post-install scripts queued for after a reboot never run</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/servers/package/Volume.cpp:1237 (_RunQueuedScripts)</code> · Older code</p><p>Nothing calls it, so scripts of every package updated together with the system are never run.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1829">#1829</a>: Queued scripts now run once at the next boot (when the booted state is the latest) and links get unique names. Reproduced first; two same-named scripts both ran once.</p></div></div>
+<div class="finding"><div class="top"><span class="n">8</span><h3>A failed transaction deletes downloads the next run would reuse</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/manager/PackageManager.cpp:1074-1100</code> · New: #1824</p><p>A 404 on package 40 of 40, or another tool committing first (BUSY), throws away the 39 finished downloads.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1824">#1824</a>: Finished downloads are kept and moved forward, so each exists once. Review A: copies of a local ./foo.hpkg still pile up; being fixed.</p></div></div>
+<div class="finding"><div class="top"><span class="n">9</span><h3>A failed add-repo -u can hide a system repository</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/bin/pkgman/command_add_repo.cpp:118-150</code> · New: #1823 and #1821</p><p>With a name that also exists system-wide, the broken user config isn&#x27;t removed and, with #1821, its empty cache now shadows the real one.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1823">#1823</a>: add-repo -u is fixed. Review B: without -u, when a user repo has the same name, it refreshes the wrong config; being fixed.</p></div></div>
+<div class="finding"><div class="top"><span class="n">10</span><h3>The solution prompt can still hang without a terminal</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/bin/pkgman/PackageManager.cpp:79, 112</code> · New: #1823</p><p>stdin is checked once; with two problems and one piped answer, the second read waits forever.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1823">#1823</a>: Input is checked before every choice; the remaining problems are listed and pkgman exits 1.</p></div></div>
+<p class="grouplabel">Should fix</p>
+<div class="finding"><div class="top"><span class="n">11</span><h3>Activation files: short writes count as success, nothing is synced before the rename</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/servers/package/CommitTransactionHandler.cpp:1867-1890</code> · Older code</p><p>A full disk renames a truncated list into place; after power loss the old state can be unbootable.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1829">#1829</a>: A short write is an error, and the file is synced before the rename. Not tested with a full disk or a power cut.</p></div></div>
+<div class="finding"><div class="top"><span class="n">12</span><h3>Any program can make the daemon rerun first-boot setup</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/servers/package/CommitTransactionHandler.cpp:228</code> · Older code</p><p>The first-boot flag comes straight from the client&#x27;s message, so package scripts and useradd run again.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1923">#1923</a>: The daemon now runs only its own first-boot transaction, once; other programs&#x27; requests are rejected. Stops reruns of every package&#x27;s setup (not a boundary for users who can already install packages).</p></div></div>
+<div class="finding"><div class="top"><span class="n">13</span><h3>FSTransaction reads and writes one past the end of its list</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/servers/package/FSTransaction.cpp:197-216</code> · Older code</p><p>After erase() the loop still runs to the old count, on every writable-file install.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1829">#1829</a>: Loop bound fixed. Not exercised at runtime.</p></div></div>
+<div class="finding"><div class="top"><span class="n">14</span><h3>Rollback can delete the only copy of a package</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/servers/package/CommitTransactionHandler.cpp:279-294</code> · Older code</p><p>If moving a package back fails, the state folder holding it is then removed recursively.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1923">#1923</a>: Moving a package back is now a rollback step tied to the old-state folder, so that folder stays when the move back fails, with a log line saying where the package is.</p></div></div>
+<div class="finding"><div class="top"><span class="n">15</span><h3>The repository architecture byte is used as an array index unchecked</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/RepositoryInfo.cpp:321-328</code> · Older code</p><p>architecture = 200 makes pkgman list-repos -v print through a wild pointer.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1830">#1830</a>: The architecture byte is range-checked.</p></div></div>
+<div class="finding"><div class="top"><span class="n">16</span><h3>BMessage::Unflatten allocates sizes from untrusted headers first</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/app/Message.cpp:1480-1510</code> · Older code</p><p>A 1 MB repository info can make it reserve 4 GB before failing.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1830">#1830</a>: The buffer Unflatten checks sizes first. Review D: skipped when the area flag is set without a real area; being fixed.</p></div></div>
+<div class="finding"><div class="top"><span class="n">17</span><h3>Checking a package&#x27;s users and groups is quadratic</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/PackageInfo.cpp:404-422</code> · Older code</p><p>A package with 250k groups and users takes tens of seconds per check; in a repository, effectively a hang.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1920">#1920</a>: The groups go into a set first: 50,000 groups took 19.5 s before and 22 ms after.</p></div></div>
+<div class="finding"><div class="top"><span class="n">18</span><h3>package_repo writes repositories every client then rejects</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/package/hpkg/RepositoryWriterImpl.cpp:443-470</code> · Older code</p><p>A 2 MB licence produces an unreadable repository; ~8 MB overflows the writer&#x27;s stack.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1920">#1920</a>: package_repo refuses sections over the reader&#x27;s limits with a clear message, writes no file, and uses a heap buffer instead of the stack.</p></div></div>
+<div class="finding"><div class="top"><span class="n">19</span><h3>The IPv4 fallback also fires on a TLS handshake timeout</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>src/kits/network/libnetservices/HttpRequest.cpp:653-735</code> · New: #1815 and #1820</p><p>A stalled dual-stack server now costs 60 s on IPv6 and 60 s more on IPv4.</p><p class="res">Fixed in <a href="https://github.com/RenkuOS/Source/pull/1815">#1815</a>: #1815 now falls back only when the TCP connect fails. A stalled dual-stack TLS server: 120 s before, 60 s after; regression test in #1820.</p></div></div>
+<div class="finding"><div class="top"><span class="n">20</span><h3>The package daemon has no tests, and the old-format data reader none either</h3><span class="pill s-partial">Partly done</span></div>
+          <div class="body"><p class="where"><code>src/tests</code> · Older code</p><p>FSTransaction rollback, commit/revert order and the activation file on startup are untested; so are findings 3-5.</p><p class="res">Partly fixed in <a href="https://github.com/RenkuOS/Source/pull/1923">#1923</a>: FSTransaction rollback tests added. The startup test with a missing package isn&#x27;t possible without a daemon test harness; the boot-safe commit change was tested in the VM instead. Cut-short haiku updates are fixed in #1924 (stacked on #1923), tested by hard resets in the VM at each step.</p></div></div></div>
+  <h2>Review before sending</h2>
+  <p class="lead">Every fix was reviewed on a merged tree by a reviewer that didn&#x27;t write it, and its findings were fixed before the PR was opened or updated. Round 3&#x27;s review caught an incomplete pre-release fix (32 version pairs still disagreed; now 0), two error paths in the boot-safe commit that could still undo a finished commit, and a clash between #1923 and #1924, now stacked so the combined code was tested together. A final check merged all 17 PRs on current main and built every touched target and test: everything builds; libpackage, packagefs and libsolv agree on version order (0 of 5 million random versions differ). It led to three more small fixes: #1924 keeps an old package it couldn&#x27;t move as inactive instead of forgetting it, #1823 flushes the prompt before waiting for an answer, and #1931 starts an error on its own line after a download line.</p>
+  <div id="review"><p class="grouplabel">Must fix</p>
+<div class="finding"><div class="top"><span class="n">A</span><h3>Copies of a local package pile up after failed installs</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1824">#1824</a></p><p>pkgman install ./foo.hpkg bar, where bar&#x27;s download fails, keeps one more full copy of foo each attempt: the folder isn&#x27;t empty, and cloned local files are never reused.</p><p class="res">Fixed: Failed transactions keep only finished downloads; a local package plus a failing download leaves no folder (tested in the VM).</p></div></div>
+<div class="finding"><div class="top"><span class="n">B</span><h3>add-repo refreshes the user&#x27;s copy, not the config it just wrote</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1823">#1823</a></p><p>Without -u, when a user repository has the same name, the refresh runs on the user&#x27;s one. A broken new system config is then kept, or a good one deleted.</p><p class="res">Fixed: add-repo refreshes the file it just wrote; new test check fails before, passes after.</p></div></div>
+<div class="finding"><div class="top"><span class="n">C</span><h3>A queued script that hangs reruns on every boot</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1829">#1829</a></p><p>Its link is removed only after it finishes. A script that never exits, runs pkgman or reboots blocks the daemon&#x27;s job queue on every boot, so pkgman hangs too.</p><p class="res">Fixed: The link is removed before the script runs; a script that sleeps forever ran once, and pkgman worked after the next reboot.</p></div></div>
+<div class="finding"><div class="top"><span class="n">D</span><h3>The new Unflatten size check can be bypassed</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1830">#1830</a></p><p>It&#x27;s skipped whenever the pass-by-area flag is set, but a header with the flag and no real area still reaches the large allocations.</p><p class="res">Fixed: The check is skipped only when the message really comes with an area; new tests fail on the previous #1830.</p></div></div>
+<p class="grouplabel">Should fix</p>
+<div class="finding"><div class="top"><span class="n">E</span><h3>Queued scripts and first-boot setup can both run on a cloned install</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1829">#1829</a></p><p>The Installer copies the queued links and also requests first-boot processing, so post-install scripts run twice.</p><p class="res">Fixed: On first boot the queued links are dropped; installed packages&#x27; scripts ran once each.</p></div></div>
+<div class="finding"><div class="top"><span class="n">F</span><h3>The new link name can throw after the commit is on disk</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1829">#1829</a></p><p>Out of memory there makes the daemon revert changes that are already applied.</p><p class="res">Fixed: Uses the non-throwing name and skips the script if it&#x27;s empty.</p></div></div>
+<div class="finding"><div class="top"><span class="n">G</span><h3>The &quot;1 GB&quot; test passes on the old code too</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1830">#1830</a></p><p>Both old outcomes satisfy error != B_OK, so it guards against nothing.</p><p class="res">Fixed: New cases expect exactly B_BAD_VALUE (they only tell old from new on 64-bit).</p></div></div>
+<div class="finding"><div class="top"><span class="n">H</span><h3>A repository file can still name a message area</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1830">#1830</a></p><p>A guessed area id can take over a pending message&#x27;s area, losing that message.</p><p class="res">Fixed: Repository info passed by area is rejected; a test covers it.</p></div></div>
+<div class="finding"><div class="top"><span class="n">I</span><h3>Item 19&#x27;s test is in the wrong PR, and #1815&#x27;s dependency isn&#x27;t stated</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1815">#1815</a> and <a href="https://github.com/RenkuOS/Source/pull/1820">#1820</a></p><p>The test sits in #1820, where it passes with or without the fix; #1815 only works on top of #1820&#x27;s handshake timeout.</p><p class="res">Fixed: The test moved into #1815 (http_tls_stall_fallback_test) and fails without each part of the fix; the dependency on #1820 is stated.</p></div></div>
+<div class="finding"><div class="top"><span class="n">J</span><h3>The https downgrade block has no automated test</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1820">#1820</a></p><p>Nothing would notice if the per-hop check were dropped later.</p><p class="res">Fixed: http_refuse_downgrade_test runs a real TLS server; it fails when the check is removed.</p></div></div>
+<div class="finding"><div class="top"><span class="n">K</span><h3>Failed transactions now delete resumable partial downloads</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1824">#1824</a></p><p>A large download that made progress through stall retries, then failed, is deleted by the new cleanup, so the next run starts from zero.</p><p class="res">Fixed: Not a real problem: FetchFileJob deletes the file of a failed download, so no partial is left to keep.</p></div></div>
+<div class="finding"><div class="top"><span class="n">L</span><h3>A local copy of a pkgman-downloaded package still piles up</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1824">#1824</a></p><p>Copies keep the download-complete attribute, so installing a file from /boot/system/packages with a failing download leaves one copy per attempt.</p><p class="res">Fixed: The transaction records each local copy before making it and removes exactly those; the VM test left no folders (3 before).</p></div></div>
+<div class="finding"><div class="top"><span class="n">M</span><h3>&quot;At most once&quot; isn&#x27;t guaranteed through a power cut in the first seconds</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1829">#1829</a></p><p>The link&#x27;s removal may not be on disk before the script runs.</p><p class="res">Fixed: The daemon syncs after removing the link, before running the script (a directory Sync doesn&#x27;t commit the BFS journal).</p></div></div>
+<div class="finding"><div class="top"><span class="n">N</span><h3>Some new tests only tell old from new on some builds</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where">In <a href="https://github.com/RenkuOS/Source/pull/1824">#1824</a> and <a href="https://github.com/RenkuOS/Source/pull/1829">#1829</a> and <a href="https://github.com/RenkuOS/Source/pull/1830">#1830</a></p><p>Two message tests pass on old 32-bit code; the daemon tests rely on libstdc++ assertions; the local-package test may depend on solver order.</p><p class="res">Fixed: Message checks run on 64-bit only, with the reason; a renumbering test fails without the fix; the local-package test fails on the old build.</p></div></div></div>
+
+  <footer>
+    Audits and fixes by Claude (Claude Code) for <a href="https://github.com/idumych">idumych</a>.
+    Every fix is tested old-against-new in a Renku OS VM before its PR is opened; what wasn't tested is said in each PR.
+    PR state and CI load live from the GitHub API. Source data: <a href="data.json">data.json</a>, page built by <a href="https://github.com/idumych/pkgman-audit/blob/main/build.py">build.py</a>.
+  </footer>
+</main>
+<script>
+const REPO = "RenkuOS/Source";
+document.getElementById("filters").addEventListener("click", e => {
+  const k = e.target.dataset.k; if (!k) return;
+  document.querySelectorAll("#filters button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k));
+  document.querySelectorAll("#findings .finding").forEach(f => {
+    f.hidden = !(k === "all" || f.dataset.status === k || f.dataset.group === k);
+  });
+  document.querySelectorAll("#findings .grouplabel").forEach(g => {
+    g.hidden = ![...document.querySelectorAll(`#findings .finding[data-group="${g.dataset.group}"]`)].some(f => !f.hidden);
+  });
+});
+async function prState(n) {
+  try {
+    const pr = await (await fetch(`https://api.github.com/repos/${REPO}/pulls/${n}`)).json();
+    if (!pr.number) return null;
+    let checks = "";
+    try {
+      const runs = await (await fetch(`https://api.github.com/repos/${REPO}/commits/${pr.head.sha}/check-runs?per_page=50`)).json();
+      const list = runs.check_runs || [];
+      const ok = list.filter(r => r.conclusion === "success").length;
+      const bad = list.filter(r => r.conclusion && !["success","skipped","neutral"].includes(r.conclusion)).length;
+      const pending = list.filter(r => r.status !== "completed").length;
+      if (list.length) checks = ` · CI: ${ok} passed` + (bad ? `, ${bad} failed` : "") + (pending ? `, ${pending} running` : "");
+    } catch (e) {}
+    return `${pr.merged_at ? "merged" : pr.state} · +${pr.additions} −${pr.deletions}${checks}`;
+  } catch (e) { return null; }
+}
+(async () => {
+  const nums = [...new Set([...document.querySelectorAll("[data-pr]")].map(e => e.dataset.pr))];
+  for (const n of nums) {
+    const st = await prState(n);
+    if (st) document.querySelectorAll(`[data-pr="${n}"] .live`).forEach(el => el.textContent = st);
+  }
+})();
+</script>
+</body>
+</html>
