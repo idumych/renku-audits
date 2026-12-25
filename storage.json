@@ -4,9 +4,9 @@
  "page": "storage.html",
  "tab": "RenkuOS/Source · Storage Kit",
  "title": "Storage Kit audit: findings and fixes",
- "updated": "2026-12-24",
+ "updated": "2026-12-25",
  "base": "a6a0963b5c",
- "summary": "An audit of the Storage Kit (files, folders, attributes, file types, resources, folder watching, disks) on RenkuOS/Source main found 20 problems plus about 45 smaller ones. 19 of the 20 are fixed in 31 pull requests, #2094 to #2124; the 20th, missing tests, is partly done, since every fix brought a test of its own. Each fix was shown failing with the old code and passing with the new in a Renku VM, and every PR was reviewed by an agent that didn't write it before it was opened. A search for existing PRs found none for the same code; #1970 touches DiskDeviceRoster.cpp and doesn't clash. All 31 pass CI and are in review.",
+ "summary": "An audit of the Storage Kit (files, folders, attributes, file types, resources, folder watching, disks) on RenkuOS/Source main found 20 problems plus about 45 smaller ones. 19 of the 20 are fixed in 31 pull requests, #2094 to #2124; the 20th, missing tests, is partly done, since every fix brought a test of its own. #2146 fixes a kernel use-after-free found while fixing #2099: a broken settings file could make the machine panic at boot. Each fix was shown failing with the old code and passing with the new in a Renku VM, and every PR was reviewed with the project's PR review skill before it left draft. All are in review.",
  "areas": [
   {
    "id": "core",
@@ -20,7 +20,8 @@
     2096,
     2105,
     2097,
-    2115
+    2115,
+    2146
    ],
    "note": "BEntry and long symlinks, BQuery, CopyEngine, the settings-file parser (also its fs_shell copy), BPath, BDirectory, and 217 lines of dead code."
   },
@@ -349,6 +350,12 @@
    "status": "fixed",
    "pr": 2114,
    "note": "Found while writing the range test."
+  },
+  {
+   "title": "The kernel keeps a settings handle that points into freed memory after a preloaded file fails to parse",
+   "status": "fixed",
+   "pr": 2146,
+   "note": "Found while fixing #2099. A broken settings file over 16 KB made every older build panic early in boot; with the fix it boots and ignores the file."
   }
  ],
  "pr_titles": {
@@ -382,6 +389,7 @@
   "2112": "sniffer: remove unused Parser::ThrowEndOfStreamError() and Data::from",
   "2119": "storage: reject resource files with wrapping offsets or overlong names",
   "2118": "storage: keep the registrar's MIME caches up to date",
-  "2106": "storage: make BPathMonitor report watches it can't add"
+  "2106": "storage: make BPathMonitor report watches it can't add",
+  "2146": "libroot: drop a preloaded settings handle that fails to parse"
  }
 }

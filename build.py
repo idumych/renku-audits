@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build one page per kit (data.json, locale.json, storage.json with template.html) and the overview
+"""Build one page per kit (data.json, locale.json, storage.json, app.json with template.html) and the overview
 index.html (overview.html). Run: python3 build.py"""
 import json, html
 from pathlib import Path
@@ -11,7 +11,7 @@ e = lambda s: html.escape(str(s or ""))
 pill = lambda s: f'<span class="pill s-{e(s)}">{e(LABEL.get(s, s))}</span>'
 link = lambda n: f'<a href="https://github.com/{REPO}/pull/{n}">#{n}</a>' if n else ""
 count = lambda items, s: sum(1 for x in items if x["status"] == s)
-KITS = ["data.json", "locale.json", "storage.json"]  # Package, Locale, Storage
+KITS = ["data.json", "locale.json", "storage.json", "app.json"]  # Package, Locale, Storage, App
 kits = [(f, json.loads((here / f).read_text())) for f in KITS]
 
 def nav(current):

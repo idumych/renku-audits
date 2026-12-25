@@ -4,9 +4,9 @@
  "page": "locale.html",
  "tab": "RenkuOS/Source · Locale Kit",
  "title": "Locale Kit audit: findings and fixes",
- "updated": "2026-12-24",
+ "updated": "2026-12-25",
  "base": "bac79fed01",
- "summary": "An audit of the Locale Kit (translations, date and number formatting, time zones) on RenkuOS/Source main found 20 problems. All 20 are fixed in 20 pull requests, #2022 to #2041. Every fix was shown failing with the old code and passing with the new code in a Renku VM where a test could show it, and each PR was reviewed by a second agent before it was opened. Before opening them, a search found no other open PR touching the same code. They are out of draft and in review.",
+ "summary": "An audit of the Locale Kit (translations, date and number formatting, time zones) on RenkuOS/Source main found 20 problems. All 20 are fixed in 22 pull requests, #2022 to #2041 plus #2138 and #2139: the dead-test cleanup, #2030, was split in three to stay under the 1,000-line cap. #2037 (language flags) is merged. Every fix was shown failing with the old code and passing with the new code in a Renku VM where a test could show it. Every PR was reviewed with the project's PR review skill while still a draft, and all are now in review.",
  "areas": [
   {
    "id": "cat",
@@ -56,7 +56,9 @@
     2028,
     2029,
     2030,
-    2031
+    2031,
+    2138,
+    2139
    ],
    "note": "Decoding big non-UTF-8 files in chunks, emoji in JSON, dead tests and a flaky one, and unused code removed. #2030 is over the 1,000-line cap and waits for a maintainer's label or a split."
   }
@@ -269,7 +271,7 @@
  "pr_titles": {
   "2028": "locale: let BTextEncoding decode a stream in chunks",
   "2029": "shared, locale: decode escaped JSON surrogate pairs to UTF-8",
-  "2030": "locale tests: remove dead test programs, fix a flaky test",
+  "2030": "locale tests: remove the dead catalog test programs and ICUTest",
   "2025": "locale: NUL-terminate Format() into a char buffer",
   "2026": "locale: reject unparsable input in date and time Parse()",
   "2027": "support: return the full month name from BDate::LongMonthName()",
@@ -286,6 +288,8 @@
   "2036": "Locale prefs: don't remove every preferred language",
   "2037": "locale: show a language's flag in BLanguage::GetIcon()",
   "2031": "locale: remove unused code",
-  "2041": "locale: merge the roster's save-and-broadcast steps into a helper"
+  "2041": "locale: merge the roster's save-and-broadcast steps into a helper",
+  "2138": "locale tests: remove the dead collator test programs",
+  "2139": "locale tests: make RelativeDateTimeFormatTest independent of the clock"
  }
 }
