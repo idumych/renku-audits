@@ -6,35 +6,70 @@
  "title": "Storage Kit audit: findings and fixes",
  "updated": "2026-12-24",
  "base": "a6a0963b5c",
- "summary": "An audit of the Storage Kit (files, folders, attributes, file types, resources, folder watching, disks) on RenkuOS/Source main found 20 problems plus about 45 smaller ones. Four of the worst (a long symlink, a version resource, files starting with \"RS\", a long MIME type) can be set off by a downloaded file or a USB stick. Four agents are fixing them now, each fix with a test that fails on the old code and passes on the new in a Renku VM. A search for existing PRs found none for the same code; #1970 touches DiskDeviceRoster.cpp and is being kept clear of. No PRs are open yet.",
+ "summary": "An audit of the Storage Kit (files, folders, attributes, file types, resources, folder watching, disks) on RenkuOS/Source main found 20 problems plus about 45 smaller ones. 19 of the 20 are fixed in 31 pull requests, #2094 to #2124; the 20th, missing tests, is partly done, since every fix brought a test of its own. Each fix was shown failing with the old code and passing with the new in a Renku VM, and every PR was reviewed by an agent that didn't write it before it was opened. A search for existing PRs found none for the same code; #1970 touches DiskDeviceRoster.cpp and doesn't clash. They are open as drafts.",
  "areas": [
   {
    "id": "core",
    "name": "Core file API",
-   "state": "working",
-   "prs": [],
-   "note": "BEntry and symlinks, BPath, BQuery, BDirectory, CopyEngine, and the settings-file parser. Findings 1, 5, 6, 8, 12, 19."
+   "state": "review",
+   "prs": [
+    2101,
+    2100,
+    2099,
+    2107,
+    2096,
+    2105,
+    2097,
+    2115
+   ],
+   "note": "BEntry and long symlinks, BQuery, CopyEngine, the settings-file parser (also its fs_shell copy), BPath, BDirectory, and 217 lines of dead code."
   },
   {
    "id": "res",
    "name": "Resources and app info",
-   "state": "working",
-   "prs": [],
-   "note": "The resource-file reader and writer, BAppFileInfo, damaged-file tests. Findings 2, 3, 10, 11."
+   "state": "review",
+   "prs": [
+    2108,
+    2111,
+    2119,
+    2110,
+    2116,
+    2095,
+    2109
+   ],
+   "note": "The resource-file reader and writer, damaged-file tests, BAppFileInfo, swap_data, and 73 lines of dead code. #2111 and #2119 are stacked."
   },
   {
    "id": "mime",
    "name": "MIME database and sniffing",
-   "state": "working",
-   "prs": [],
-   "note": "The registrar's type database and caches, sniffer rules, the text sniffer. Findings 4, 13, 14, 15, 16."
+   "state": "review",
+   "prs": [
+    2102,
+    2118,
+    2120,
+    2121,
+    2123,
+    2124,
+    2114,
+    2103,
+    2113,
+    2112
+   ],
+   "note": "The registrar's type database and caches, sniffer rules and the text sniffer. Six PRs form one stack, from #2102 to #2124; the four sniffer PRs stand alone."
   },
   {
    "id": "mon",
    "name": "Add-on and path monitors, disk devices",
-   "state": "working",
-   "prs": [],
-   "note": "AddOnMonitorHandler (safe mode, renames, missing folders), PathMonitor's watch limit, DriveSetup's partition handles. Findings 7, 9, 17, 18."
+   "state": "review",
+   "prs": [
+    2094,
+    2117,
+    2122,
+    2106,
+    2104,
+    2098
+   ],
+   "note": "Safe mode, add-on renames and missing folders (a stack of three), PathMonitor's watch limit, DriveSetup's partition leak, and 437 lines of dead code (clear of #1970)."
   }
  ],
  "findings": [
@@ -44,8 +79,10 @@
    "title": "A long symlink overflows a stack buffer",
    "where": "src/kits/storage/Entry.cpp:658-662",
    "problem": "The kernel reports the link's full length, not what it copied, and the code writes a zero byte at that position. A USB stick formatted on Linux can hold a 2,000-character link. Opening it from Tracker or a file panel writes past the buffer.",
-   "status": "working",
-   "area": "core"
+   "status": "fixed",
+   "area": "core",
+   "pr": 2101,
+   "result": "The overflow needs a link from a foreign file system such as ext2; the test mounts a small ext2 image holding a 4095-character link."
   },
   {
    "n": 2,
@@ -53,8 +90,10 @@
    "title": "Byte-swapping a version resource writes past its buffer",
    "where": "src/kits/storage/ResourceFile.cpp:329-336, 1215-1225",
    "problem": "The real size is never checked. A 4-byte version resource gets 16 bytes written past it. A 0-byte one scrambles the object that holds it, including its pointer to its own methods. Tracker's Version column and Get Info both read version resources.",
-   "status": "working",
-   "area": "res"
+   "status": "fixed",
+   "area": "res",
+   "pr": 2108,
+   "result": "The write path couldn't overrun memory as the audit said, but it mixed byte orders: fixed separately in #2111."
   },
   {
    "n": 3,
@@ -62,8 +101,9 @@
    "title": "Any file starting with \"RS\" counts as a resource file, and gets overwritten",
    "where": "ResourceFile.cpp:425-434",
    "problem": "A text file starting \"RSVP list…\" is accepted as an empty resource file. setversion notes.txt -app 1 2 3 then writes resources over the text from byte 4 on. The magic still looks damaged afterwards, so the resources just written can never be read back.",
-   "status": "working",
-   "area": "res"
+   "status": "fixed",
+   "area": "res",
+   "pr": 2110
   },
   {
    "n": 4,
@@ -71,8 +111,9 @@
    "title": "A long type name in the MIME database overflows the registrar's stack",
    "where": "src/kits/storage/mime/InstalledTypes.cpp:300, Supertype.cpp:82, :136",
    "problem": "The type name comes from a file attribute of any length. It is copied with sprintf into a 1,024-byte buffer. One type file with a 5,000-character name crashes the registrar. Any app can install such a file, and so can any package.",
-   "status": "working",
-   "area": "mime"
+   "status": "fixed",
+   "area": "mime",
+   "pr": 2102
   },
   {
    "n": 5,
@@ -80,8 +121,9 @@
    "title": "A comment on the last line of a settings file makes the parser run off the end",
    "where": "src/system/libroot/os/driver_settings.cpp:182-184, reached through BDriverSettings",
    "problem": "After a # comment with no newline after it, pos++ steps past the end of the text. The parser then reads memory beyond the buffer, and writes zero bytes into it.",
-   "status": "working",
-   "area": "core"
+   "status": "fixed",
+   "area": "core",
+   "pr": 2099
   },
   {
    "n": 6,
@@ -89,8 +131,9 @@
    "title": "BQuery hangs forever on a stray %",
    "where": "src/kits/storage/Query.cpp:539-561",
    "problem": "With no closing %, the loop goes back to the top without moving forward. Typing name==a% in Tracker's Find, or opening a saved query file that contains one, hangs that thread. Separately, a \\\" inside a string flips the in-quotes state, so a date after it is left unconverted.",
-   "status": "working",
-   "area": "core"
+   "status": "fixed",
+   "area": "core",
+   "pr": 2107
   },
   {
    "n": 7,
@@ -98,8 +141,10 @@
    "title": "Safe mode doesn't keep out add-ons when both safe-mode options are ticked",
    "where": "src/kits/storage/AddOnMonitorHandler.cpp:119-148",
    "problem": "The buffer length isn't reset before the second read. After the first read the second gets a 4-byte buffer, reads \"tru\" instead of \"true\", and loads add-ons it should skip. If the first value is longer than 32 characters (it can come from a settings file the user can edit), the kernel writes past the 32-byte buffer.",
-   "status": "working",
-   "area": "mon"
+   "status": "fixed",
+   "area": "mon",
+   "pr": 2094,
+   "result": "BTranslatorRoster had the same bug, plus a second one: in safe mode it loaded no translators at all. Both fixed."
   },
   {
    "n": 8,
@@ -107,8 +152,9 @@
    "title": "CopyEngine deletes the destination before it opens the source",
    "where": "src/kits/storage/CopyEngine.cpp:173-240",
    "problem": "Copying a file onto itself, or onto a hard link to itself, deletes it. A copy that fails halfway, for example on a full disk, leaves a cut-off file under the final name. The destination is also created in a way that follows a symlink planted there.",
-   "status": "working",
-   "area": "core"
+   "status": "fixed",
+   "area": "core",
+   "pr": 2096
   },
   {
    "n": 9,
@@ -116,8 +162,9 @@
    "title": "PathMonitor silently stops watching at the kernel's limit",
    "where": "src/kits/storage/PathMonitor.cpp:1709-1723, 1501, 1681",
    "problem": "Failures to add a watch are dropped, so a home folder with more than about 4,000 items is only partly watched. Folders created after that are never reported, and the app gets no error. It also spends a slot on every file even when the app asked for nothing about files.",
-   "status": "working",
-   "area": "mon"
+   "status": "fixed",
+   "area": "mon",
+   "pr": 2106
   },
   {
    "n": 10,
@@ -125,8 +172,9 @@
    "title": "Reading an empty app type or signature reads before the buffer",
    "where": "src/kits/storage/AppFileInfo.cpp:169-174, 218-223",
    "problem": "For an empty value, the code checks type[read - 1], which is type[-1]. If that byte is zero, it returns success with the caller's buffer never filled in. The registrar does this for every downloaded app. BNodeInfo also checks the same value by different rules, so the two classes give different answers.",
-   "status": "working",
-   "area": "res"
+   "status": "fixed",
+   "area": "res",
+   "pr": 2095
   },
   {
    "n": 11,
@@ -134,8 +182,9 @@
    "title": "Resource offset checks can wrap around",
    "where": "ResourceFile.cpp:830, 885; AppFileInfo.cpp:1093-1097",
    "problem": "offset + size > fileSize is done in 32 bits. A huge size wraps to a small number and passes. Tracker or the registrar then tries to allocate about 4 GB.",
-   "status": "working",
-   "area": "res"
+   "status": "fixed",
+   "area": "res",
+   "pr": 2119
   },
   {
    "n": 12,
@@ -143,8 +192,9 @@
    "title": "BEntry resolves sub/.. against the current folder instead of the given one",
    "where": "Entry.cpp:621-630",
    "problem": "When the path's last part is . or .., the code opens it from the process's current folder and ignores the folder it was given. So BEntry(&dir, \"sub/..\") gives the wrong entry, and so does following a relative link like ../...",
-   "status": "working",
-   "area": "core"
+   "status": "fixed",
+   "area": "core",
+   "pr": 2100
   },
   {
    "n": 13,
@@ -152,8 +202,10 @@
    "title": "The MIME database's caches go stale until the registrar restarts",
    "where": "mime/Database.cpp:151-197, SnifferRules.cpp:234-276, AssociatedTypes.cpp:210, :323, InstalledTypes.cpp:183-245",
    "problem": "These are four bugs of the same kind: - A deleted type keeps its sniffer rule and extensions. - A new rule that needs more bytes than any earlier one never matches. - Changing \"jpg\" to \"JPG\" in FileTypes drops the association. - The installed-types list is case-sensitive, though MIME types aren't.",
-   "status": "working",
-   "area": "mime"
+   "status": "fixed",
+   "area": "mime",
+   "pr": 2118,
+   "result": "Fixed in #2118, with the installed-types case in #2123. Worse than the audit said: extension changes never reached the registrar's table at all."
   },
   {
    "n": 14,
@@ -161,8 +213,9 @@
    "title": "Sniffer patterns can match past the end of their range",
    "where": "src/kits/storage/sniffer/Pattern.cpp:143-186",
    "problem": "The fast search looks past the last allowed start. Rule ('AB' & '\\xff\\x00'), allowed only at position 0, matches \"xAB\".",
-   "status": "working",
-   "area": "mime"
+   "status": "fixed",
+   "area": "mime",
+   "pr": 2114
   },
   {
    "n": 15,
@@ -170,8 +223,9 @@
    "title": "The text sniffer reads memory it never filled in",
    "where": "mime/TextSnifferAddon.cpp:238-280, 173",
    "problem": "Its buffer has no zero at the end, so a file of a dot and spaces reads past it. If memory runs out, it calls binary data text/plain. Any app can also make the registrar allocate nine times the buffer it sends, so sending 200 MB costs the registrar 1.8 GB.",
-   "status": "working",
-   "area": "mime"
+   "status": "fixed",
+   "area": "mime",
+   "pr": 2121
   },
   {
    "n": 16,
@@ -179,8 +233,9 @@
    "title": "Every parsed sniffer rule leaks memory",
    "where": "sniffer/Rule.cpp, Parser.cpp:1096-1098, SnifferRules.cpp:241-296, :557",
    "problem": "Freeing a rule frees its list but not the patterns in it. Deleting a rule never frees it at all. Setting one rule parses it three times, and every parse leaks.",
-   "status": "working",
-   "area": "mime"
+   "status": "fixed",
+   "area": "mime",
+   "pr": 2120
   },
   {
    "n": 17,
@@ -188,8 +243,9 @@
    "title": "DriveSetup leaks a partition handle on every click",
    "where": "src/kits/storage/disk_device/PartitionDelegate.cpp:34-36, DiskSystemAddOnManager.cpp:256-269",
    "problem": "Their destructor is empty, so the handle and the disk-system add-on reference leak every time DriveSetup selects a partition. The add-ons are never unloaded.",
-   "status": "working",
-   "area": "mon"
+   "status": "fixed",
+   "area": "mon",
+   "pr": 2104
   },
   {
    "n": 18,
@@ -197,8 +253,10 @@
    "title": "New add-ons are missed until restart",
    "where": "AddOnMonitorHandler.cpp:389-399, 150-163",
    "problem": "An add-on written as foo.tmp and renamed to foo within a second is never loaded. An add-on folder that didn't exist at boot is never watched. So a user who creates ~/config/non-packaged/add-ons/input_server/filters and drops a filter in needs a reboot.",
-   "status": "working",
-   "area": "mon"
+   "status": "fixed",
+   "area": "mon",
+   "pr": 2117,
+   "result": "Fixed in #2117; missing add-on folders in #2122."
   },
   {
    "n": 19,
@@ -206,8 +264,9 @@
    "title": "BPath's flattened form is wrong on 64-bit",
    "where": "src/kits/storage/Path.cpp:377-486",
    "problem": "Its local struct isn't packed. On x86_64 it writes 4 bytes past the size it reported, and reads references at the wrong positions. The test uses the same wrong struct, so it passes. No code in the tree does this, but third-party apps can.",
-   "status": "working",
-   "area": "core"
+   "status": "fixed",
+   "area": "core",
+   "pr": 2105
   },
   {
    "n": 20,
@@ -215,62 +274,114 @@
    "title": "The riskiest code has no working tests",
    "where": "src/tests/kits/storage/Jamfile and others",
    "problem": "- MimeTypeTest, QueryTest and VolumeTest are switched off. - DiskDeviceTest can't build. - Nothing feeds the resource parser a damaged file. - Nothing tests CopyEngine, RemoveEngine, BDriverSettings, the add-on monitor or the text sniffer. - PathMonitorTest2 is good, but nothing runs it.",
-   "status": "working",
+   "status": "partial",
    "area": "",
-   "result": "Each fix comes with a test of its own; the disabled suites are being looked at."
+   "result": "Every fix came with its own test (damaged resource files, a MIME database in a temporary folder, PathMonitor and add-on monitor tests). PathMonitorTest2 builds again, and the sniffer test's 8 failures on main were broken test data, fixed in #2103. MimeTypeTest, QueryTest, VolumeTest and DiskDeviceTest stay disabled.",
+   "pr": null
   }
  ],
  "smaller": [
   {
    "title": "RemoveEngine follows a symlink swapped in during a delete",
    "status": "open",
-   "note": ""
+   "note": "Needs the delete loop rewritten around folder descriptors; not a small fix."
   },
   {
    "title": "BDirectory::SetTo(this, …) leaks a file descriptor on failure",
-   "status": "open",
-   "note": ""
+   "status": "fixed",
+   "note": "",
+   "pr": 2097
   },
   {
    "title": "BDirectory(\"/\").Contains() is always false",
-   "status": "open",
-   "note": ""
+   "status": "fixed",
+   "note": "",
+   "pr": 2097
   },
   {
    "title": "BQuery leaks its predicate tree",
-   "status": "open",
-   "note": ""
+   "status": "fixed",
+   "note": "",
+   "pr": 2107
   },
   {
    "title": "Writing a big-endian resource file mixes byte orders",
-   "status": "open",
-   "note": ""
+   "status": "fixed",
+   "note": "",
+   "pr": 2111
   },
   {
    "title": "A resource name over 64 KB makes the whole file unreadable",
-   "status": "open",
-   "note": ""
+   "status": "fixed",
+   "note": "",
+   "pr": 2119
   },
   {
    "title": "Version strings may come back without a terminating zero",
-   "status": "open",
-   "note": ""
+   "status": "fixed",
+   "note": "",
+   "pr": 2095
   },
   {
    "title": "One huge sniffer pattern makes every sniff read megabytes",
-   "status": "open",
-   "note": ""
+   "status": "fixed",
+   "note": "",
+   "pr": 2113
   },
   {
    "title": "Deleting an attribute of a system type reports success and does nothing",
    "status": "open",
-   "note": ""
+   "note": "Left alone on purpose: changing it would write a user copy that shadows the system type."
   },
   {
    "title": "Moving a partition toward the end of the disk is never generated (no disk system moves yet)",
    "status": "open",
-   "note": ""
+   "note": "Two clear bugs, but the kernel refuses every move, so a fix changes nothing today."
+  },
+  {
+   "title": "swap_data() runs past the length it is given",
+   "status": "fixed",
+   "pr": 2116,
+   "note": "Found while fixing finding 2."
+  },
+  {
+   "title": "A case-insensitive sniffer pattern with a mask never matched",
+   "status": "fixed",
+   "pr": 2114,
+   "note": "Found while writing the range test."
   }
  ],
- "pr_titles": {}
+ "pr_titles": {
+  "2108": "storage: don't swap past a short 'APPV' resource",
+  "2111": "storage: write resource files in one byte order",
+  "2110": "storage: don't take any file starting with \"RS\" for a resource file",
+  "2116": "support: don't let swap_data() swap past the given length",
+  "2095": "storage: fix string checks in BAppFileInfo getters",
+  "2109": "storage: remove dead code from the resource file classes",
+  "2101": "storage: reject symlink contents longer than a path",
+  "2100": "storage: resolve \"x/..\" relative to the given directory",
+  "2107": "storage: fix BQuery's date parsing on '%' and escapes",
+  "2096": "storage: make BCopyEngine safe for existing destinations",
+  "2105": "storage: flatten BPath without struct padding",
+  "2097": "storage: small BDirectory and BMergedDirectory fixes",
+  "2115": "storage: remove unused path helpers from storage_support",
+  "2099": "libroot: don't step over the NUL after a trailing comment",
+  "2094": "storage, translation: read both safe mode options correctly",
+  "2117": "storage: fix AddOnMonitorHandler's bookkeeping of moved add-ons",
+  "2122": "storage: create missing add-on folders before watching them",
+  "2104": "storage: free partition handles and disk system add-ons",
+  "2098": "storage: remove dead disk device code and silence job tracing",
+  "2102": "storage: don't overflow the stack on a long installed MIME type",
+  "2120": "sniffer: don't leak parsed sniffer rules",
+  "2121": "storage: bound the text sniffer's reads and allocations",
+  "2123": "storage: ignore case when updating the installed MIME types",
+  "2124": "storage: don't grow the MIME tables on lookups",
+  "2114": "sniffer: fix two wrong matches of masked patterns",
+  "2103": "tests: fix MimeSnifferTest data broken by the refactor",
+  "2113": "sniffer: refuse patterns longer than 64 KiB",
+  "2112": "sniffer: remove unused Parser::ThrowEndOfStreamError() and Data::from",
+  "2119": "storage: reject resource files with wrapping offsets or overlong names",
+  "2118": "storage: keep the registrar's MIME caches up to date",
+  "2106": "storage: make BPathMonitor report watches it can't add"
+ }
 }
