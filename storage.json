@@ -6,7 +6,7 @@
  "title": "Storage Kit audit: findings and fixes",
  "updated": "2026-12-24",
  "base": "a6a0963b5c",
- "summary": "An audit of the Storage Kit (files, folders, attributes, file types, resources, folder watching, disks) on RenkuOS/Source main found 20 problems plus about 45 smaller ones. 19 of the 20 are fixed in 31 pull requests, #2094 to #2124; the 20th, missing tests, is partly done, since every fix brought a test of its own. Each fix was shown failing with the old code and passing with the new in a Renku VM, and every PR was reviewed by an agent that didn't write it before it was opened. A search for existing PRs found none for the same code; #1970 touches DiskDeviceRoster.cpp and doesn't clash. They are open as drafts.",
+ "summary": "An audit of the Storage Kit (files, folders, attributes, file types, resources, folder watching, disks) on RenkuOS/Source main found 20 problems plus about 45 smaller ones. 19 of the 20 are fixed in 31 pull requests, #2094 to #2124; the 20th, missing tests, is partly done, since every fix brought a test of its own. Each fix was shown failing with the old code and passing with the new in a Renku VM, and every PR was reviewed by an agent that didn't write it before it was opened. A search for existing PRs found none for the same code; #1970 touches DiskDeviceRoster.cpp and doesn't clash. All 31 pass CI and are in review.",
  "areas": [
   {
    "id": "core",
