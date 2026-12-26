@@ -4,9 +4,9 @@
  "page": "app.html",
  "tab": "RenkuOS/Source · App Kit",
  "title": "App Kit audit: findings and fixes",
- "updated": "2026-12-25",
+ "updated": "2026-12-26",
  "base": "4a79a03cf1",
- "summary": "An audit of the App Kit (message loops, BMessage, messaging between apps, launching and finding apps, the link to app_server) on RenkuOS/Source main found 20 problems plus about 75 smaller ones. All 20 now have a fix in a pull request: #1830 already covered the KMessage nesting limit, and 23 new PRs cover the rest, each with a test that fails on the old code and passes on the new. Reviews of those PRs found two more bugs already on main, a reply that could freeze any window and an unchecked shape reader, which are fixed in #2176 and #2177. Every PR went through the review skill before leaving draft; #2176 is still in draft while a lock-order problem the review found is fixed.",
+ "summary": "An audit of the App Kit (message loops, BMessage, messaging between apps, launching and finding apps, the link to app_server) on RenkuOS/Source main found 20 problems plus about 75 smaller ones. All 20 now have a fix in a pull request: #1830 already covered the KMessage nesting limit, and 23 new PRs cover the rest, each with a test that fails on the old code and passes on the new. Reviews of those PRs found two more bugs already on main, a reply that could freeze any window and an unchecked shape reader, which are fixed in #2176 and #2177. Every PR went through the review skill before leaving draft, and all of them are now in review.",
  "areas": [
   {
    "id": "msg",
@@ -22,7 +22,7 @@
     2152,
     2176
    ],
-   "note": "Large messages copied before checking, replies that never block a looper (#2148, and #2176 for every reply), failed unflattening leaves an empty message, file names read in bounds, deep comparison, node_ref size, and 147 lines of dead code. #2176 is still in draft."
+   "note": "Large messages copied before checking, replies that never block a looper (#2148, and #2176 for every reply), failed unflattening leaves an empty message, file names read in bounds, deep comparison, node_ref size, and 147 lines of dead code."
   },
   {
    "id": "loop",
