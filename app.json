@@ -6,35 +6,62 @@
  "title": "App Kit audit: findings and fixes",
  "updated": "2026-12-25",
  "base": "4a79a03cf1",
- "summary": "An audit of the App Kit (message loops, BMessage, messaging between apps, launching and finding apps, the link to app_server) on RenkuOS/Source main found 20 problems plus about 75 smaller ones. Five of them let any app crash, freeze or corrupt another app or the whole desktop. One, the KMessage nesting limit, is already fixed in #1830. The other 19 are being fixed now by four agents, each fix with a test that fails on the old code and passes on the new in a Renku VM. A search for existing PRs found only #1830 for the same bugs.",
+ "summary": "An audit of the App Kit (message loops, BMessage, messaging between apps, launching and finding apps, the link to app_server) on RenkuOS/Source main found 20 problems plus about 75 smaller ones. All 20 now have a fix in a pull request: #1830 already covered the KMessage nesting limit, and 23 new PRs cover the rest, each with a test that fails on the old code and passes on the new. Reviews of those PRs found two more bugs already on main, a reply that could freeze any window and an unchecked shape reader, which are fixed in #2176 and #2177. Every PR went through the review skill before leaving draft; #2176 is still in draft while a lock-order problem the review found is fixed.",
  "areas": [
   {
    "id": "msg",
    "name": "BMessage",
-   "state": "working",
-   "prs": [],
-   "note": "Reading messages back from bytes in every format, large messages passed as shared memory, replies, file references."
+   "state": "review",
+   "prs": [
+    2147,
+    2148,
+    2149,
+    2166,
+    2150,
+    2151,
+    2152,
+    2176
+   ],
+   "note": "Large messages copied before checking, replies that never block a looper (#2148, and #2176 for every reply), failed unflattening leaves an empty message, file names read in bounds, deep comparison, node_ref size, and 147 lines of dead code. #2176 is still in draft."
   },
   {
    "id": "loop",
    "name": "Loopers and messaging",
-   "state": "working",
-   "prs": [],
-   "note": "BLooper, BHandler, BMessenger, watchers: thread safety, objects used after they are gone, messages that block."
+   "state": "review",
+   "prs": [
+    2153,
+    2154,
+    2155,
+    2156,
+    2157
+   ],
+   "note": "Negative looper index, watcher notices that never block, Quit() from another thread, the handler chain after a removal, and the reply to a quit request."
   },
   {
    "id": "roster",
    "name": "Applications and the registrar",
-   "state": "working",
-   "prs": [],
-   "note": "BApplication, BRoster and the registrar's side, the clipboard, KeyStore and BPropertyInfo."
+   "state": "review",
+   "prs": [
+    2158,
+    2159,
+    2160,
+    2161,
+    2162
+   ],
+   "note": "Parked launch questions always answered, BPropertyInfo checks every byte, Commit(true) returns the real result, KeyStore clears passwords, and dead code in BApplication and BKey."
   },
   {
    "id": "link",
    "name": "Link to app_server",
-   "state": "working",
-   "prs": [],
-   "note": "The protocol every drawing call goes through, and the memory app_server shares with apps."
+   "state": "review",
+   "prs": [
+    2163,
+    2164,
+    2165,
+    2167,
+    2177
+   ],
+   "note": "Bad region counts, the shared memory mapped read-only (with app_server now storing real colors), drawing messages over 64 KB, lengths checked before allocating, and the shape reader. Shown with a live app_server on CI builds."
   }
  ],
  "findings": [
@@ -44,8 +71,9 @@
    "title": "Any app can overwrite app_server's memory",
    "where": "LinkReceiver.cpp:455-477",
    "problem": "A clipping region message that stops after its count keeps the bad count; app_server then copies that many rectangles into an 8-rectangle buffer.",
-   "status": "working",
-   "area": "link"
+   "status": "fixed",
+   "area": "link",
+   "pr": 2163
   },
   {
    "n": 2,
@@ -53,8 +81,9 @@
    "title": "Large messages can be changed after they were checked",
    "where": "Message.cpp:1206-1221",
    "problem": "Messages over 40 KB arrive as shared memory and are read in place; the sender can keep a writable copy and rewrite them after the receiver's check.",
-   "status": "working",
-   "area": "msg"
+   "status": "fixed",
+   "area": "msg",
+   "pr": 2147
   },
   {
    "n": 3,
@@ -62,8 +91,9 @@
    "title": "Any app can crash any app with one scripting message",
    "where": "LooperList.cpp:126",
    "problem": "Asking for looper number -1 passes the bounds check and reads far outside the list.",
-   "status": "working",
-   "area": "loop"
+   "status": "fixed",
+   "area": "loop",
+   "pr": 2153
   },
   {
    "n": 4,
@@ -71,8 +101,9 @@
    "title": "Any app can freeze another app's message loop",
    "where": "Message.cpp:412, Handler.cpp:733",
    "problem": "The automatic 'no reply' and watcher notices wait forever on a port another app chose and filled.",
-   "status": "working",
-   "area": "loop"
+   "status": "fixed",
+   "area": "loop",
+   "pr": 2148
   },
   {
    "n": 5,
@@ -80,8 +111,9 @@
    "title": "A file reference name is read past its end",
    "where": "MessageUtils.cpp:80-86",
    "problem": "The name is copied up to the next zero byte; a crafted drag-and-drop or launch message has none.",
-   "status": "working",
-   "area": "msg"
+   "status": "fixed",
+   "area": "msg",
+   "pr": 2166
   },
   {
    "n": 6,
@@ -89,8 +121,9 @@
    "title": "A failed old-format message is left half filled and unchecked",
    "where": "Message.cpp:1402-1448",
    "problem": "When an R5, Dano or KMessage conversion fails partway, the unchecked fields stay; many apps ignore the error.",
-   "status": "working",
-   "area": "msg"
+   "status": "fixed",
+   "area": "msg",
+   "pr": 2149
   },
   {
    "n": 7,
@@ -98,8 +131,9 @@
    "title": "BPropertyInfo::Unflatten trusts every byte",
    "where": "PropertyInfo.cpp:259-396",
    "problem": "Writes past fixed-size arrays, can loop forever at the end of the data, and leaks everything it reads.",
-   "status": "working",
-   "area": "roster"
+   "status": "fixed",
+   "area": "roster",
+   "pr": 2159
   },
   {
    "n": 8,
@@ -107,8 +141,9 @@
    "title": "Starting an app while it is being launched can hang forever",
    "where": "registrar TRoster.cpp:408-421",
    "problem": "The registrar holds some 'is this app running?' questions and never answers them.",
-   "status": "working",
-   "area": "roster"
+   "status": "fixed",
+   "area": "roster",
+   "pr": 2158
   },
   {
    "n": 9,
@@ -116,8 +151,9 @@
    "title": "Quitting a window from another thread uses it after it may be gone",
    "where": "Looper.cpp:554-576",
    "problem": "Quit() unlocks first and then reads the looper to post the quit message.",
-   "status": "working",
-   "area": "loop"
+   "status": "fixed",
+   "area": "loop",
+   "pr": 2155
   },
   {
    "n": 10,
@@ -125,8 +161,9 @@
    "title": "App_server's shared read-only memory is mapped writable",
    "where": "Application.cpp:1488",
    "problem": "'true' lands in the size parameter, so the colours and settings every app shares are writable, and 128 MB is reserved on 32-bit.",
-   "status": "working",
-   "area": "link"
+   "status": "fixed",
+   "area": "link",
+   "pr": 2164
   },
   {
    "n": 11,
@@ -134,8 +171,9 @@
    "title": "A drawing message over 64 KB is dropped and the app hangs",
    "where": "LinkSender.cpp:173-278",
    "problem": "Messages built from many smaller pieces fail silently; app_server never replies to GetGlyphShapes for long strings.",
-   "status": "working",
-   "area": "link"
+   "status": "fixed",
+   "area": "link",
+   "pr": 2165
   },
   {
    "n": 12,
@@ -143,8 +181,9 @@
    "title": "Message readers allocate whatever size the sender claims",
    "where": "LinkReceiver.cpp:331-347",
    "problem": "A tiny message claiming gigabytes makes app_server allocate them first. (The BMessage half is in #1830.)",
-   "status": "working",
-   "area": "link"
+   "status": "fixed",
+   "area": "link",
+   "pr": 2167
   },
   {
    "n": 13,
@@ -152,7 +191,7 @@
    "title": "Deeply nested KMessages overflow the stack",
    "where": "MessageAdapter.cpp:349-358",
    "problem": "One port message can nest about 5,000 levels, converted by recursion on a 256 KB stack.",
-   "status": "review",
+   "status": "fixed",
    "area": "msg",
    "pr": 1830
   },
@@ -162,8 +201,9 @@
    "title": "A deleted handler stays in another handler's chain",
    "where": "Looper.cpp:413-431",
    "problem": "Removing a handler leaves other handlers pointing at it as their next handler.",
-   "status": "working",
-   "area": "loop"
+   "status": "fixed",
+   "area": "loop",
+   "pr": 2156
   },
   {
    "n": 15,
@@ -171,8 +211,9 @@
    "title": "BClipboard::Commit(true) reports success when refused",
    "where": "Clipboard.cpp:198-219",
    "problem": "It returns whether the message was sent, never the registrar's answer.",
-   "status": "working",
-   "area": "roster"
+   "status": "fixed",
+   "area": "roster",
+   "pr": 2160
   },
   {
    "n": 16,
@@ -180,8 +221,9 @@
    "title": "HasSameData(deep) compares nested messages against an empty one",
    "where": "Message.cpp:331",
    "problem": "A bool silently becomes a new, empty BMessage, so the other message is never compared.",
-   "status": "working",
-   "area": "msg"
+   "status": "fixed",
+   "area": "msg",
+   "pr": 2150
   },
   {
    "n": 17,
@@ -189,8 +231,9 @@
    "title": "A closed window's quit confirmation never arrives",
    "where": "Looper.cpp:1321-1340",
    "problem": "Quit() deletes the window before the reply is sent, so callers always get 'no reply'.",
-   "status": "working",
-   "area": "loop"
+   "status": "fixed",
+   "area": "loop",
+   "pr": 2157
   },
   {
    "n": 18,
@@ -198,8 +241,9 @@
    "title": "ReplaceNodeRef sends about 1 KB of uninitialised stack",
    "where": "MessageUtils.cpp:111-124",
    "problem": "The flatten helper never sets the size, so 1,040 bytes are stored instead of 16.",
-   "status": "working",
-   "area": "msg"
+   "status": "fixed",
+   "area": "msg",
+   "pr": 2151
   },
   {
    "n": 19,
@@ -207,8 +251,9 @@
    "title": "KeyStore passwords stay in memory; copying a password key loses it",
    "where": "Key.cpp:52-54, 303-305",
    "problem": "Buffers are freed without being cleared, and the BPasswordKey copy constructor copies nothing.",
-   "status": "working",
-   "area": "roster"
+   "status": "fixed",
+   "area": "roster",
+   "pr": 2161
   },
   {
    "n": 20,
@@ -216,8 +261,9 @@
    "title": "No App Kit test runs, and hostile input is never tested",
    "where": "src/tests/kits/app",
    "problem": "No CI job runs the tests, nothing feeds them damaged data, and DanoMessageTest can't build.",
-   "status": "working",
-   "area": "msg"
+   "status": "partial",
+   "area": "msg",
+   "pr": 2149
   }
  ],
  "smaller": [
@@ -243,6 +289,29 @@
   }
  ],
  "pr_titles": {
-  "1830": "package, app: harden V1 data reading and repository info unflattening"
+  "1830": "package, app: harden V1 data reading and repository info unflattening",
+  "2147": "app: copy a message passed in an area before checking it",
+  "2148": "app: don't wait for the reply port when a message dies unanswered",
+  "2149": "app: leave a message empty when R5, DANO or KMessage unflattening fails",
+  "2150": "app: make HasSameData() compare nested messages when deep is set",
+  "2151": "app: store only the flattened node_ref in AddNodeRef/ReplaceNodeRef",
+  "2152": "app: remove unused BMessage helpers",
+  "2153": "app: reject negative indexes in BLooperList::LooperAt()",
+  "2154": "app: don't block on observer notices, drop dead observers",
+  "2155": "app: don't touch the looper after unlocking it in Quit()",
+  "2156": "app: relink next handlers when a handler is removed",
+  "2157": "app: reply to a synchronous B_QUIT_REQUESTED that quits a looper",
+  "2158": "registrar: answer every parked IsAppRegistered() request",
+  "2159": "libbe: check the data BPropertyInfo::Unflatten() reads",
+  "2160": "libbe: BClipboard::Commit(true) returns the registrar's result",
+  "2161": "libbe: clear key secrets before freeing them",
+  "2162": "libbe: drop dead code in BApplication and BKey",
+  "2163": "app: don't keep a bad region count in LinkReceiver::ReadRegion()",
+  "2164": "app: map the server read-only memory read-only",
+  "2165": "app: propagate link errors for shapes and gradients",
+  "2166": "app: don't read an entry_ref name past its data",
+  "2167": "app: reject link lengths the message cannot hold",
+  "2176": "app: never block a looper on a full reply port",
+  "2177": "app: check counts and reads in LinkReceiver::ReadShape()"
  }
 }

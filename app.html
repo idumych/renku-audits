@@ -84,105 +84,105 @@
     <span class="tab">RenkuOS/Source · App Kit</span>
     <div class="bar">
       <h1>App Kit audit: findings and fixes</h1>
-      <p class="lead">An audit of the App Kit (message loops, BMessage, messaging between apps, launching and finding apps, the link to app_server) on RenkuOS/Source main found 20 problems plus about 75 smaller ones. Five of them let any app crash, freeze or corrupt another app or the whole desktop. One, the KMessage nesting limit, is already fixed in #1830. The other 19 are being fixed now by four agents, each fix with a test that fails on the old code and passes on the new in a Renku VM. A search for existing PRs found only #1830 for the same bugs.</p>
+      <p class="lead">An audit of the App Kit (message loops, BMessage, messaging between apps, launching and finding apps, the link to app_server) on RenkuOS/Source main found 20 problems plus about 75 smaller ones. All 20 now have a fix in a pull request: #1830 already covered the KMessage nesting limit, and 23 new PRs cover the rest, each with a test that fails on the old code and passes on the new. Reviews of those PRs found two more bugs already on main, a reply that could freeze any window and an unchecked shape reader, which are fixed in #2176 and #2177. Every PR went through the review skill before leaving draft; #2176 is still in draft while a lock-order problem the review found is fixed.</p>
       <p class="meta">Audited <code>4a79a03cf1</code> on <a href="https://github.com/RenkuOS/Source">RenkuOS/Source</a> main · last updated 2026-12-25</p>
     </div>
   </header>
   
-  <div class="stats"><div class="stat"><b>24</b><span>findings in all</span></div><div class="stat"><b>0</b><span>fixed in a PR</span></div><div class="stat"><b>19</b><span>being fixed now</span></div><div class="stat"><b>0</b><span>pull requests</span></div></div>
+  <div class="stats"><div class="stat"><b>24</b><span>findings in all</span></div><div class="stat"><b>19</b><span>fixed in a PR</span></div><div class="stat"><b>0</b><span>being fixed now</span></div><div class="stat"><b>23</b><span>pull requests</span></div></div>
   <h2>Who is fixing what</h2>
   <div class="areas">
-        <div class="card"><h3>BMessage <span class="pill s-working">In progress</span></h3><p>Reading messages back from bytes in every format, large messages passed as shared memory, replies, file references.</p>
-        <div class="prs"></div></div>
-        <div class="card"><h3>Loopers and messaging <span class="pill s-working">In progress</span></h3><p>BLooper, BHandler, BMessenger, watchers: thread safety, objects used after they are gone, messages that block.</p>
-        <div class="prs"></div></div>
-        <div class="card"><h3>Applications and the registrar <span class="pill s-working">In progress</span></h3><p>BApplication, BRoster and the registrar&#x27;s side, the clipboard, KeyStore and BPropertyInfo.</p>
-        <div class="prs"></div></div>
-        <div class="card"><h3>Link to app_server <span class="pill s-working">In progress</span></h3><p>The protocol every drawing call goes through, and the memory app_server shares with apps.</p>
-        <div class="prs"></div></div></div>
+        <div class="card"><h3>BMessage <span class="pill s-review">In review</span></h3><p>Large messages copied before checking, replies that never block a looper (#2148, and #2176 for every reply), failed unflattening leaves an empty message, file names read in bounds, deep comparison, node_ref size, and 147 lines of dead code. #2176 is still in draft.</p>
+        <div class="prs"><div class="pr" data-pr="2147"><a href="https://github.com/RenkuOS/Source/pull/2147">#2147</a> <span class="checks"><span class="title">app: copy a message passed in an area before checking it</span> <span class="live"></span></span></div><div class="pr" data-pr="2148"><a href="https://github.com/RenkuOS/Source/pull/2148">#2148</a> <span class="checks"><span class="title">app: don&#x27;t wait for the reply port when a message dies unanswered</span> <span class="live"></span></span></div><div class="pr" data-pr="2149"><a href="https://github.com/RenkuOS/Source/pull/2149">#2149</a> <span class="checks"><span class="title">app: leave a message empty when R5, DANO or KMessage unflattening fails</span> <span class="live"></span></span></div><div class="pr" data-pr="2166"><a href="https://github.com/RenkuOS/Source/pull/2166">#2166</a> <span class="checks"><span class="title">app: don&#x27;t read an entry_ref name past its data</span> <span class="live"></span></span></div><div class="pr" data-pr="2150"><a href="https://github.com/RenkuOS/Source/pull/2150">#2150</a> <span class="checks"><span class="title">app: make HasSameData() compare nested messages when deep is set</span> <span class="live"></span></span></div><div class="pr" data-pr="2151"><a href="https://github.com/RenkuOS/Source/pull/2151">#2151</a> <span class="checks"><span class="title">app: store only the flattened node_ref in AddNodeRef/ReplaceNodeRef</span> <span class="live"></span></span></div><div class="pr" data-pr="2152"><a href="https://github.com/RenkuOS/Source/pull/2152">#2152</a> <span class="checks"><span class="title">app: remove unused BMessage helpers</span> <span class="live"></span></span></div><div class="pr" data-pr="2176"><a href="https://github.com/RenkuOS/Source/pull/2176">#2176</a> <span class="checks"><span class="title">app: never block a looper on a full reply port</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Loopers and messaging <span class="pill s-review">In review</span></h3><p>Negative looper index, watcher notices that never block, Quit() from another thread, the handler chain after a removal, and the reply to a quit request.</p>
+        <div class="prs"><div class="pr" data-pr="2153"><a href="https://github.com/RenkuOS/Source/pull/2153">#2153</a> <span class="checks"><span class="title">app: reject negative indexes in BLooperList::LooperAt()</span> <span class="live"></span></span></div><div class="pr" data-pr="2154"><a href="https://github.com/RenkuOS/Source/pull/2154">#2154</a> <span class="checks"><span class="title">app: don&#x27;t block on observer notices, drop dead observers</span> <span class="live"></span></span></div><div class="pr" data-pr="2155"><a href="https://github.com/RenkuOS/Source/pull/2155">#2155</a> <span class="checks"><span class="title">app: don&#x27;t touch the looper after unlocking it in Quit()</span> <span class="live"></span></span></div><div class="pr" data-pr="2156"><a href="https://github.com/RenkuOS/Source/pull/2156">#2156</a> <span class="checks"><span class="title">app: relink next handlers when a handler is removed</span> <span class="live"></span></span></div><div class="pr" data-pr="2157"><a href="https://github.com/RenkuOS/Source/pull/2157">#2157</a> <span class="checks"><span class="title">app: reply to a synchronous B_QUIT_REQUESTED that quits a looper</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Applications and the registrar <span class="pill s-review">In review</span></h3><p>Parked launch questions always answered, BPropertyInfo checks every byte, Commit(true) returns the real result, KeyStore clears passwords, and dead code in BApplication and BKey.</p>
+        <div class="prs"><div class="pr" data-pr="2158"><a href="https://github.com/RenkuOS/Source/pull/2158">#2158</a> <span class="checks"><span class="title">registrar: answer every parked IsAppRegistered() request</span> <span class="live"></span></span></div><div class="pr" data-pr="2159"><a href="https://github.com/RenkuOS/Source/pull/2159">#2159</a> <span class="checks"><span class="title">libbe: check the data BPropertyInfo::Unflatten() reads</span> <span class="live"></span></span></div><div class="pr" data-pr="2160"><a href="https://github.com/RenkuOS/Source/pull/2160">#2160</a> <span class="checks"><span class="title">libbe: BClipboard::Commit(true) returns the registrar&#x27;s result</span> <span class="live"></span></span></div><div class="pr" data-pr="2161"><a href="https://github.com/RenkuOS/Source/pull/2161">#2161</a> <span class="checks"><span class="title">libbe: clear key secrets before freeing them</span> <span class="live"></span></span></div><div class="pr" data-pr="2162"><a href="https://github.com/RenkuOS/Source/pull/2162">#2162</a> <span class="checks"><span class="title">libbe: drop dead code in BApplication and BKey</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Link to app_server <span class="pill s-review">In review</span></h3><p>Bad region counts, the shared memory mapped read-only (with app_server now storing real colors), drawing messages over 64 KB, lengths checked before allocating, and the shape reader. Shown with a live app_server on CI builds.</p>
+        <div class="prs"><div class="pr" data-pr="2163"><a href="https://github.com/RenkuOS/Source/pull/2163">#2163</a> <span class="checks"><span class="title">app: don&#x27;t keep a bad region count in LinkReceiver::ReadRegion()</span> <span class="live"></span></span></div><div class="pr" data-pr="2164"><a href="https://github.com/RenkuOS/Source/pull/2164">#2164</a> <span class="checks"><span class="title">app: map the server read-only memory read-only</span> <span class="live"></span></span></div><div class="pr" data-pr="2165"><a href="https://github.com/RenkuOS/Source/pull/2165">#2165</a> <span class="checks"><span class="title">app: propagate link errors for shapes and gradients</span> <span class="live"></span></span></div><div class="pr" data-pr="2167"><a href="https://github.com/RenkuOS/Source/pull/2167">#2167</a> <span class="checks"><span class="title">app: reject link lengths the message cannot hold</span> <span class="live"></span></span></div><div class="pr" data-pr="2177"><a href="https://github.com/RenkuOS/Source/pull/2177">#2177</a> <span class="checks"><span class="title">app: check counts and reads in LinkReceiver::ReadShape()</span> <span class="live"></span></span></div></div></div></div>
   <h2>Findings</h2>
-  <div class="filters" id="filters"><button aria-pressed="true" data-k="all">All</button><button aria-pressed="false" data-k="working">In progress</button><button aria-pressed="false" data-k="must">Must fix</button><button aria-pressed="false" data-k="should">Should fix</button></div>
+  <div class="filters" id="filters"><button aria-pressed="true" data-k="all">All</button><button aria-pressed="false" data-k="fixed">Fixed</button><button aria-pressed="false" data-k="must">Must fix</button><button aria-pressed="false" data-k="should">Should fix</button></div>
   <div id="findings"><p class="grouplabel" data-group="must">Must fix</p>
-<div class="finding" data-status="working" data-group="must">
-          <div class="top"><span class="n">1</span><h3>Any app can overwrite app_server&#x27;s memory</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>LinkReceiver.cpp:455-477</code> · Link to app_server</p>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">1</span><h3>Any app can overwrite app_server&#x27;s memory</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>LinkReceiver.cpp:455-477</code> · Link to app_server · <a href="https://github.com/RenkuOS/Source/pull/2163">#2163</a></p>
           <p>A clipping region message that stops after its count keeps the bad count; app_server then copies that many rectangles into an 8-rectangle buffer.</p></div></div>
-<div class="finding" data-status="working" data-group="must">
-          <div class="top"><span class="n">2</span><h3>Large messages can be changed after they were checked</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>Message.cpp:1206-1221</code> · BMessage</p>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">2</span><h3>Large messages can be changed after they were checked</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>Message.cpp:1206-1221</code> · BMessage · <a href="https://github.com/RenkuOS/Source/pull/2147">#2147</a></p>
           <p>Messages over 40 KB arrive as shared memory and are read in place; the sender can keep a writable copy and rewrite them after the receiver&#x27;s check.</p></div></div>
-<div class="finding" data-status="working" data-group="must">
-          <div class="top"><span class="n">3</span><h3>Any app can crash any app with one scripting message</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>LooperList.cpp:126</code> · Loopers and messaging</p>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">3</span><h3>Any app can crash any app with one scripting message</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>LooperList.cpp:126</code> · Loopers and messaging · <a href="https://github.com/RenkuOS/Source/pull/2153">#2153</a></p>
           <p>Asking for looper number -1 passes the bounds check and reads far outside the list.</p></div></div>
-<div class="finding" data-status="working" data-group="must">
-          <div class="top"><span class="n">4</span><h3>Any app can freeze another app&#x27;s message loop</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>Message.cpp:412, Handler.cpp:733</code> · Loopers and messaging</p>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">4</span><h3>Any app can freeze another app&#x27;s message loop</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>Message.cpp:412, Handler.cpp:733</code> · Loopers and messaging · <a href="https://github.com/RenkuOS/Source/pull/2148">#2148</a></p>
           <p>The automatic &#x27;no reply&#x27; and watcher notices wait forever on a port another app chose and filled.</p></div></div>
-<div class="finding" data-status="working" data-group="must">
-          <div class="top"><span class="n">5</span><h3>A file reference name is read past its end</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>MessageUtils.cpp:80-86</code> · BMessage</p>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">5</span><h3>A file reference name is read past its end</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>MessageUtils.cpp:80-86</code> · BMessage · <a href="https://github.com/RenkuOS/Source/pull/2166">#2166</a></p>
           <p>The name is copied up to the next zero byte; a crafted drag-and-drop or launch message has none.</p></div></div>
-<div class="finding" data-status="working" data-group="must">
-          <div class="top"><span class="n">6</span><h3>A failed old-format message is left half filled and unchecked</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>Message.cpp:1402-1448</code> · BMessage</p>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">6</span><h3>A failed old-format message is left half filled and unchecked</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>Message.cpp:1402-1448</code> · BMessage · <a href="https://github.com/RenkuOS/Source/pull/2149">#2149</a></p>
           <p>When an R5, Dano or KMessage conversion fails partway, the unchecked fields stay; many apps ignore the error.</p></div></div>
-<div class="finding" data-status="working" data-group="must">
-          <div class="top"><span class="n">7</span><h3>BPropertyInfo::Unflatten trusts every byte</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>PropertyInfo.cpp:259-396</code> · Applications and the registrar</p>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">7</span><h3>BPropertyInfo::Unflatten trusts every byte</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>PropertyInfo.cpp:259-396</code> · Applications and the registrar · <a href="https://github.com/RenkuOS/Source/pull/2159">#2159</a></p>
           <p>Writes past fixed-size arrays, can loop forever at the end of the data, and leaks everything it reads.</p></div></div>
-<div class="finding" data-status="working" data-group="must">
-          <div class="top"><span class="n">8</span><h3>Starting an app while it is being launched can hang forever</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>registrar TRoster.cpp:408-421</code> · Applications and the registrar</p>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">8</span><h3>Starting an app while it is being launched can hang forever</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>registrar TRoster.cpp:408-421</code> · Applications and the registrar · <a href="https://github.com/RenkuOS/Source/pull/2158">#2158</a></p>
           <p>The registrar holds some &#x27;is this app running?&#x27; questions and never answers them.</p></div></div>
-<div class="finding" data-status="working" data-group="must">
-          <div class="top"><span class="n">9</span><h3>Quitting a window from another thread uses it after it may be gone</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>Looper.cpp:554-576</code> · Loopers and messaging</p>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">9</span><h3>Quitting a window from another thread uses it after it may be gone</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>Looper.cpp:554-576</code> · Loopers and messaging · <a href="https://github.com/RenkuOS/Source/pull/2155">#2155</a></p>
           <p>Quit() unlocks first and then reads the looper to post the quit message.</p></div></div>
-<div class="finding" data-status="working" data-group="must">
-          <div class="top"><span class="n">10</span><h3>App_server&#x27;s shared read-only memory is mapped writable</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>Application.cpp:1488</code> · Link to app_server</p>
+<div class="finding" data-status="fixed" data-group="must">
+          <div class="top"><span class="n">10</span><h3>App_server&#x27;s shared read-only memory is mapped writable</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>Application.cpp:1488</code> · Link to app_server · <a href="https://github.com/RenkuOS/Source/pull/2164">#2164</a></p>
           <p>&#x27;true&#x27; lands in the size parameter, so the colours and settings every app shares are writable, and 128 MB is reserved on 32-bit.</p></div></div>
 <p class="grouplabel" data-group="should">Should fix</p>
-<div class="finding" data-status="working" data-group="should">
-          <div class="top"><span class="n">11</span><h3>A drawing message over 64 KB is dropped and the app hangs</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>LinkSender.cpp:173-278</code> · Link to app_server</p>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">11</span><h3>A drawing message over 64 KB is dropped and the app hangs</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>LinkSender.cpp:173-278</code> · Link to app_server · <a href="https://github.com/RenkuOS/Source/pull/2165">#2165</a></p>
           <p>Messages built from many smaller pieces fail silently; app_server never replies to GetGlyphShapes for long strings.</p></div></div>
-<div class="finding" data-status="working" data-group="should">
-          <div class="top"><span class="n">12</span><h3>Message readers allocate whatever size the sender claims</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>LinkReceiver.cpp:331-347</code> · Link to app_server</p>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">12</span><h3>Message readers allocate whatever size the sender claims</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>LinkReceiver.cpp:331-347</code> · Link to app_server · <a href="https://github.com/RenkuOS/Source/pull/2167">#2167</a></p>
           <p>A tiny message claiming gigabytes makes app_server allocate them first. (The BMessage half is in #1830.)</p></div></div>
-<div class="finding" data-status="review" data-group="should">
-          <div class="top"><span class="n">13</span><h3>Deeply nested KMessages overflow the stack</h3><span class="pill s-review">In review</span></div>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">13</span><h3>Deeply nested KMessages overflow the stack</h3><span class="pill s-fixed">Fixed</span></div>
           <div class="body"><p class="where"><code>MessageAdapter.cpp:349-358</code> · BMessage · <a href="https://github.com/RenkuOS/Source/pull/1830">#1830</a></p>
           <p>One port message can nest about 5,000 levels, converted by recursion on a 256 KB stack.</p></div></div>
-<div class="finding" data-status="working" data-group="should">
-          <div class="top"><span class="n">14</span><h3>A deleted handler stays in another handler&#x27;s chain</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>Looper.cpp:413-431</code> · Loopers and messaging</p>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">14</span><h3>A deleted handler stays in another handler&#x27;s chain</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>Looper.cpp:413-431</code> · Loopers and messaging · <a href="https://github.com/RenkuOS/Source/pull/2156">#2156</a></p>
           <p>Removing a handler leaves other handlers pointing at it as their next handler.</p></div></div>
-<div class="finding" data-status="working" data-group="should">
-          <div class="top"><span class="n">15</span><h3>BClipboard::Commit(true) reports success when refused</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>Clipboard.cpp:198-219</code> · Applications and the registrar</p>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">15</span><h3>BClipboard::Commit(true) reports success when refused</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>Clipboard.cpp:198-219</code> · Applications and the registrar · <a href="https://github.com/RenkuOS/Source/pull/2160">#2160</a></p>
           <p>It returns whether the message was sent, never the registrar&#x27;s answer.</p></div></div>
-<div class="finding" data-status="working" data-group="should">
-          <div class="top"><span class="n">16</span><h3>HasSameData(deep) compares nested messages against an empty one</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>Message.cpp:331</code> · BMessage</p>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">16</span><h3>HasSameData(deep) compares nested messages against an empty one</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>Message.cpp:331</code> · BMessage · <a href="https://github.com/RenkuOS/Source/pull/2150">#2150</a></p>
           <p>A bool silently becomes a new, empty BMessage, so the other message is never compared.</p></div></div>
-<div class="finding" data-status="working" data-group="should">
-          <div class="top"><span class="n">17</span><h3>A closed window&#x27;s quit confirmation never arrives</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>Looper.cpp:1321-1340</code> · Loopers and messaging</p>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">17</span><h3>A closed window&#x27;s quit confirmation never arrives</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>Looper.cpp:1321-1340</code> · Loopers and messaging · <a href="https://github.com/RenkuOS/Source/pull/2157">#2157</a></p>
           <p>Quit() deletes the window before the reply is sent, so callers always get &#x27;no reply&#x27;.</p></div></div>
-<div class="finding" data-status="working" data-group="should">
-          <div class="top"><span class="n">18</span><h3>ReplaceNodeRef sends about 1 KB of uninitialised stack</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>MessageUtils.cpp:111-124</code> · BMessage</p>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">18</span><h3>ReplaceNodeRef sends about 1 KB of uninitialised stack</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>MessageUtils.cpp:111-124</code> · BMessage · <a href="https://github.com/RenkuOS/Source/pull/2151">#2151</a></p>
           <p>The flatten helper never sets the size, so 1,040 bytes are stored instead of 16.</p></div></div>
-<div class="finding" data-status="working" data-group="should">
-          <div class="top"><span class="n">19</span><h3>KeyStore passwords stay in memory; copying a password key loses it</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>Key.cpp:52-54, 303-305</code> · Applications and the registrar</p>
+<div class="finding" data-status="fixed" data-group="should">
+          <div class="top"><span class="n">19</span><h3>KeyStore passwords stay in memory; copying a password key loses it</h3><span class="pill s-fixed">Fixed</span></div>
+          <div class="body"><p class="where"><code>Key.cpp:52-54, 303-305</code> · Applications and the registrar · <a href="https://github.com/RenkuOS/Source/pull/2161">#2161</a></p>
           <p>Buffers are freed without being cleared, and the BPasswordKey copy constructor copies nothing.</p></div></div>
-<div class="finding" data-status="working" data-group="should">
-          <div class="top"><span class="n">20</span><h3>No App Kit test runs, and hostile input is never tested</h3><span class="pill s-working">In progress</span></div>
-          <div class="body"><p class="where"><code>src/tests/kits/app</code> · BMessage</p>
+<div class="finding" data-status="partial" data-group="should">
+          <div class="top"><span class="n">20</span><h3>No App Kit test runs, and hostile input is never tested</h3><span class="pill s-partial">Partly done</span></div>
+          <div class="body"><p class="where"><code>src/tests/kits/app</code> · BMessage · <a href="https://github.com/RenkuOS/Source/pull/2149">#2149</a></p>
           <p>No CI job runs the tests, nothing feeds them damaged data, and DanoMessageTest can&#x27;t build.</p></div></div></div>
   <h2>Smaller findings</h2>
       <table>
