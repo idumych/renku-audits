@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support Kit audit: findings and fixes</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #fff; --ink: #1d1d1f; --muted: #5f6368; --line: #e3e1da;
+    --tab: #ffcb00; --fixed: #1a7f37; --working: #9a6700; --open: #cf222e; --partial: #0969da;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141416; --card: #1d1d21; --ink: #ececec; --muted: #a0a0a8; --line: #2e2e34;
+      --fixed: #3fb950; --working: #d29922; --open: #f85149; --partial: #58a6ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+  header .tab { display: inline-block; background: var(--tab); color: #000; font-weight: 700;
+    padding: 4px 14px; border-radius: 3px 3px 0 0; font-size: 14px; }
+  header .bar { border-top: 3px solid var(--tab); padding-top: 14px; }
+  h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; }
+  h2 { margin: 40px 0 12px; font-size: 20px; }
+  p.lead { color: var(--muted); margin: 0 0 6px; max-width: 70ch; }
+  .meta { color: var(--muted); font-size: 13px; }
+  code { font: 13px/1.4 ui-monospace, "Noto Sans Mono", monospace; overflow-wrap: anywhere; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 26px; line-height: 1.1; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .areas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .interview { margin: 28px 0 8px; padding: 18px 22px; background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--tab); border-radius: 8px; }
+  .interview .kicker { margin: 0; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .interview h2 { margin: 4px 0 6px; font-size: 24px; font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+  .interview .standfirst { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
+  .interview .q { margin: 12px 0 2px; font-weight: 700; }
+  .interview .q::before { content: "Q: "; color: var(--working); }
+  .interview .a { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 15.5px; line-height: 1.5; }
+  .interview .byline { margin: 14px 0 0; font-size: 13px; color: var(--muted); font-style: italic; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; }
+  .card p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px;
+    border: 1px solid currentColor; white-space: nowrap; }
+  .s-fixed, .s-done { color: var(--fixed); } .s-working { color: var(--working); }
+  .s-open { color: var(--open); } .s-partial, .s-review { color: var(--partial); }
+  .prs { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .pr { font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pr a { color: inherit; font-weight: 600; }
+  .checks { color: var(--muted); font-size: 13px; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .filters button { font: inherit; font-size: 14px; background: var(--card); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .finding { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 16px; margin-bottom: 10px; }
+  .finding .top { display: flex; gap: 10px; align-items: baseline; }
+  .finding .n { font-weight: 700; color: var(--muted); min-width: 2ch; }
+  .finding h3 { margin: 0; font-size: 16px; flex: 1; }
+  .finding .body { margin: 6px 0 0 calc(2ch + 10px); font-size: 14px; }
+  .finding .body p { margin: 4px 0; }
+  .finding .where { color: var(--muted); }
+  .finding .res { border-left: 3px solid var(--fixed); padding-left: 10px; }
+  .grouplabel { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line);
+    border-radius: 8px; overflow: hidden; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  tr:last-child td { border-bottom: 0; }
+  nav.kits { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 18px; font-size: 14px; }
+  nav.kits a { color: var(--ink); text-decoration: none; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+  nav.kits a[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .kitcard h3 a { color: inherit; } .kitcard .nums { margin-top: 8px; font-size: 14px; color: var(--ink); }
+  footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
+  a { color: var(--partial); }
+  @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } .areas { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <nav class="kits"><a href="index.html">All kits</a><a href="package.html">Package Kit</a><a href="locale.html">Locale Kit</a><a href="storage.html">Storage Kit</a><a href="app.html">App Kit</a><a href="support.html" aria-current="page">Support Kit</a></nav>
+  <header>
+    <span class="tab">RenkuOS/Source · Support Kit</span>
+    <div class="bar">
+      <h1>Support Kit audit: findings and fixes</h1>
+      <p class="lead">An audit of the Support Kit (strings and lists, data streams, compression and Base64, archiving, URLs, dates and job queues) on RenkuOS/Source main found 20 problems plus about 60 smaller ones. All 20 now have a fix in one of 23 draft pull requests, #2185 to #2207, each with a test that fails on the old code and passes on the new, run in a test VM. The swap_data() overflow it also found was already fixed in #2116. The PRs are waiting for CI and a review with the review skill before they leave draft.</p>
+      <p class="meta">Audited <code>27a49e5532</code> on <a href="https://github.com/RenkuOS/Source">RenkuOS/Source</a> main · last updated 2026-12-26</p>
+    </div>
+  </header>
+  
+  <div class="stats"><div class="stat"><b>25</b><span>findings in all</span></div><div class="stat"><b>0</b><span>fixed in a PR</span></div><div class="stat"><b>20</b><span>being fixed now</span></div><div class="stat"><b>23</b><span>pull requests</span></div></div>
+  <h2>Who is fixing what</h2>
+  <div class="areas">
+        <div class="card"><h3>Strings and lists <span class="pill s-working">In progress</span></h3><p>Replace size overflow, negative offsets, a string used as its own source (also fixes escaping a shared string), lists added to themselves, and 15 lines of unused code. #2193 merges after #2191.</p>
+        <div class="prs"><div class="pr" data-pr="2191"><a href="https://github.com/RenkuOS/Source/pull/2191">#2191</a> <span class="checks"><span class="title">BString: refuse lengths that do not fit in int32</span> <span class="live"></span></span></div><div class="pr" data-pr="2192"><a href="https://github.com/RenkuOS/Source/pull/2192">#2192</a> <span class="checks"><span class="title">BString: don&#x27;t write before the buffer for negative offsets</span> <span class="live"></span></span></div><div class="pr" data-pr="2193"><a href="https://github.com/RenkuOS/Source/pull/2193">#2193</a> <span class="checks"><span class="title">BString: copy the source first when it is the string&#x27;s own text</span> <span class="live"></span></span></div><div class="pr" data-pr="2194"><a href="https://github.com/RenkuOS/Source/pull/2194">#2194</a> <span class="checks"><span class="title">BList, BStringList: fix adding a list to itself, Replace() sharing</span> <span class="live"></span></span></div><div class="pr" data-pr="2195"><a href="https://github.com/RenkuOS/Source/pull/2195">#2195</a> <span class="checks"><span class="title">StringPrivate.h: remove unused BString::Private members</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Data streams and encodings <span class="pill s-working">In progress</span></h3><p>BBufferIO writes, flushes and seeks, BMemoryIO and BMallocIO bounds, BBufferedDataIO errors, zstd frames checked with the zstd tool, and Base64.</p>
+        <div class="prs"><div class="pr" data-pr="2196"><a href="https://github.com/RenkuOS/Source/pull/2196">#2196</a> <span class="checks"><span class="title">support: fix BBufferIO writes, Flush() and SEEK_END</span> <span class="live"></span></span></div><div class="pr" data-pr="2197"><a href="https://github.com/RenkuOS/Source/pull/2197">#2197</a> <span class="checks"><span class="title">support: keep BMemoryIO and BMallocIO inside their buffers</span> <span class="live"></span></span></div><div class="pr" data-pr="2198"><a href="https://github.com/RenkuOS/Source/pull/2198">#2198</a> <span class="checks"><span class="title">support: return BBufferedDataIO write errors, keep read bytes</span> <span class="live"></span></span></div><div class="pr" data-pr="2199"><a href="https://github.com/RenkuOS/Source/pull/2199">#2199</a> <span class="checks"><span class="title">support: end zstd frames on flush, report truncated zstd input</span> <span class="live"></span></span></div><div class="pr" data-pr="2200"><a href="https://github.com/RenkuOS/Source/pull/2200">#2200</a> <span class="checks"><span class="title">support: fix decode_base64() bad lines, encode_base64() overrun</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>Archiving <span class="pill s-working">In progress</span></h3><p>No debugger() for a bad archive, the archive tests running again (#2203 with #2202), a nesting limit, two leaks (#2206 changes a public header, so it needs two approvals), and unused code.</p>
+        <div class="prs"><div class="pr" data-pr="2201"><a href="https://github.com/RenkuOS/Source/pull/2201">#2201</a> <span class="checks"><span class="title">support: don&#x27;t call debugger() in BArchivable::Instantiate</span> <span class="live"></span></span></div><div class="pr" data-pr="2202"><a href="https://github.com/RenkuOS/Source/pull/2202">#2202</a> <span class="checks"><span class="title">support tests: run the instantiate_object() tests again</span> <span class="live"></span></span></div><div class="pr" data-pr="2203"><a href="https://github.com/RenkuOS/Source/pull/2203">#2203</a> <span class="checks"><span class="title">support: unload the add-on instantiate_object() loaded for nothing</span> <span class="live"></span></span></div><div class="pr" data-pr="2204"><a href="https://github.com/RenkuOS/Source/pull/2204">#2204</a> <span class="checks"><span class="title">support: limit how deep a managed archive can nest objects</span> <span class="live"></span></span></div><div class="pr" data-pr="2205"><a href="https://github.com/RenkuOS/Source/pull/2205">#2205</a> <span class="checks"><span class="title">support: don&#x27;t leak the object of a failed managed unarchiving</span> <span class="live"></span></span></div><div class="pr" data-pr="2206"><a href="https://github.com/RenkuOS/Source/pull/2206">#2206</a> <span class="checks"><span class="title">ObjectList.h: delete owned items in operator=</span> <span class="live"></span></span></div><div class="pr" data-pr="2207"><a href="https://github.com/RenkuOS/Source/pull/2207">#2207</a> <span class="checks"><span class="title">support: drop unused code from the archiving sources</span> <span class="live"></span></span></div></div></div>
+        <div class="card"><h3>URLs, dates and jobs <span class="pill s-working">In progress</span></h3><p>File URLs with spaces, bad hosts made invalid, BDateTime !=, beep() results, job queue fields, and the broken URL tests.</p>
+        <div class="prs"><div class="pr" data-pr="2185"><a href="https://github.com/RenkuOS/Source/pull/2185">#2185</a> <span class="checks"><span class="title">support: percent-encode the path in BUrl(BPath)</span> <span class="live"></span></span></div><div class="pr" data-pr="2186"><a href="https://github.com/RenkuOS/Source/pull/2186">#2186</a> <span class="checks"><span class="title">support: fix BDateTime::operator!= for a different time or date</span> <span class="live"></span></span></div><div class="pr" data-pr="2187"><a href="https://github.com/RenkuOS/Source/pull/2187">#2187</a> <span class="checks"><span class="title">support: read the media servers&#x27; replies in beep()</span> <span class="live"></span></span></div><div class="pr" data-pr="2188"><a href="https://github.com/RenkuOS/Source/pull/2188">#2188</a> <span class="checks"><span class="title">support: make a BUrl with a bad character in its host invalid</span> <span class="live"></span></span></div><div class="pr" data-pr="2189"><a href="https://github.com/RenkuOS/Source/pull/2189">#2189</a> <span class="checks"><span class="title">support: initialise JobQueue and BJob fields left unset</span> <span class="live"></span></span></div><div class="pr" data-pr="2190"><a href="https://github.com/RenkuOS/Source/pull/2190">#2190</a> <span class="checks"><span class="title">support: fix UrlTest IDNTest and drop UrlConcurrencyTest</span> <span class="live"></span></span></div></div></div></div>
+  <h2>Findings</h2>
+  <div class="filters" id="filters"><button aria-pressed="true" data-k="all">All</button><button aria-pressed="false" data-k="working">In progress</button><button aria-pressed="false" data-k="must">Must fix</button><button aria-pressed="false" data-k="should">Should fix</button></div>
+  <div id="findings"><p class="grouplabel" data-group="must">Must fix</p>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">1</span><h3>Any app can stop an app that has a shelf, like the Desktop</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>Archivable.cpp:344-349</code> · Archiving · <a href="https://github.com/RenkuOS/Source/pull/2201">#2201</a></p>
+          <p>An archive naming the class &quot;BArchivable&quot;, sent to a shelf by scripting, makes the receiving app drop into the debugger.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">2</span><h3>Search-and-replace can write gigabytes past a small buffer</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>String.cpp:2680</code> · Strings and lists · <a href="https://github.com/RenkuOS/Source/pull/2191">#2191</a></p>
+          <p>The new length is computed in 32 bits and wraps: 65,536 &quot;x&quot; each replaced by 65,537 bytes allocates 64 KB, then writes about 4 GB.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">3</span><h3>BBufferIO overflows its buffer on ordinary writes</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>BufferIO.cpp:117-153</code> · Data streams and encodings · <a href="https://github.com/RenkuOS/Source/pull/2196">#2196</a></p>
+          <p>Writes are never checked against the buffer size: the sixth 100-byte write into a 512-byte buffer goes 88 bytes past it, and gaps get heap garbage saved to the file.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">4</span><h3>BMemoryIO claims more data than its memory holds</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>DataIO.cpp:377-390</code> · Data streams and encodings · <a href="https://github.com/RenkuOS/Source/pull/2197">#2197</a></p>
+          <p>A write past the end returns 0 but still sets the length, so a later read copies past the caller&#x27;s buffer.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">5</span><h3>BMallocIO reads and writes before its memory at negative positions</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>DataIO.cpp:481-515</code> · Data streams and encodings · <a href="https://github.com/RenkuOS/Source/pull/2197">#2197</a></p>
+          <p>Seek(-5, SEEK_END) is allowed, and the next Write copies to 5 bytes before the memory block.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">6</span><h3>Negative offsets in Remove() and SetByteAt() write before the string</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>String.cpp:856-862, 1955-1962</code> · Strings and lists · <a href="https://github.com/RenkuOS/Source/pull/2192">#2192</a></p>
+          <p>Only the upper bound is checked; a failed FindFirst() (-1) passed in corrupts the length or the heap.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">7</span><h3>s += s and similar calls read freed memory</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>String.cpp (append, prepend, insert, SetTo, SetToFormat)</code> · Strings and lists · <a href="https://github.com/RenkuOS/Source/pull/2193">#2193</a></p>
+          <p>Growing the buffer can free the source text before it is copied when the source is the string itself.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">8</span><h3>A file with a space in its name can&#x27;t be opened as a URL</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>Url.cpp:199-233</code> · URLs, dates and jobs · <a href="https://github.com/RenkuOS/Source/pull/2185">#2185</a></p>
+          <p>BUrl(BPath) throws the encoded path away, so &quot;My Page.html&quot; becomes just &quot;file:&quot;.</p></div></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">9</span><h3>BDateTime != says different times are equal</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>DateTime.cpp:1448-1452</code> · URLs, dates and jobs · <a href="https://github.com/RenkuOS/Source/pull/2186">#2186</a></p>
+          <p>It uses &amp;&amp; where || is needed: 10:00 and 11:00 on the same day are neither equal nor unequal.</p></div></div>
+<p class="grouplabel" data-group="should">Should fix</p>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">10</span><h3>A deeply nested archive overflows the stack</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>ArchivingManagers.cpp:294-298</code> · Archiving · <a href="https://github.com/RenkuOS/Source/pull/2204">#2204</a></p>
+          <p>Objects in a managed archive load the objects they refer to with no depth limit; a 5,000-deep chain crashes the thread.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">11</span><h3>Loading an unknown class leaves another app&#x27;s code loaded</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>Archivable.cpp:699-731</code> · Archiving · <a href="https://github.com/RenkuOS/Source/pull/2203">#2203</a></p>
+          <p>instantiate_object() loads the add-on an archive names and never unloads it when the class isn&#x27;t there.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">12</span><h3>BBufferedDataIO spins forever on a failing stream and loses read data</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>BufferedDataIO.cpp:89-134, 192-206</code> · Data streams and encodings · <a href="https://github.com/RenkuOS/Source/pull/2198">#2198</a></p>
+          <p>Flush() reports success when the write failed, so Write() loops at 100% CPU; a big Read() drops bytes it already copied.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">13</span><h3>BBufferIO loses writes and seeks the wrong way from the end</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>BufferIO.cpp:76-82, 172-180, 216-220</code> · Data streams and encodings · <a href="https://github.com/RenkuOS/Source/pull/2196">#2196</a></p>
+          <p>Short writes count as complete, flush errors are ignored, and Seek(-10, SEEK_END) goes past the end.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">14</span><h3>Zstd streams are never finished, and cut-off input reads as complete</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>ZstdCompressionAlgorithm.cpp</code> · Data streams and encodings · <a href="https://github.com/RenkuOS/Source/pull/2199">#2199</a></p>
+          <p>The compressor never ends its frame, so the zstd tool calls the output truncated; the decompressor accepts truncated input.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">15</span><h3>Base64 turns a bad line into garbage and writes a byte too many</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>Base64.cpp:49-53, 106-117</code> · Data streams and encodings · <a href="https://github.com/RenkuOS/Source/pull/2200">#2200</a></p>
+          <p>After a line with a bad character the decoder mixes it into the next line; the encoder always writes one byte past its output.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">16</span><h3>beep() always reports failure</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>Beep.cpp:27-58</code> · URLs, dates and jobs · <a href="https://github.com/RenkuOS/Source/pull/2187">#2187</a></p>
+          <p>libbe expects an &quot;error&quot; field the media servers never send, so even a sound that played returns B_BAD_REPLY.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">17</span><h3>A URL&#x27;s host is cut short at a bad character and still valid</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>Url.cpp:1219-1270</code> · URLs, dates and jobs · <a href="https://github.com/RenkuOS/Source/pull/2188">#2188</a></p>
+          <p>http://good.com&amp;.evil.com/ became host good.com with no error.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">18</span><h3>Job queues use values that were never set</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>JobQueue.cpp:340-354, Job.cpp:57-67</code> · URLs, dates and jobs · <a href="https://github.com/RenkuOS/Source/pull/2189">#2189</a></p>
+          <p>A failed setup deletes a random semaphore; jobs cancelled because a dependency failed report a random result in pkgman.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">19</span><h3>Lists leak or overflow when given themselves</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>StringList.cpp, List.cpp, ObjectList.h, Archivable.h</code> · Strings and lists · <a href="https://github.com/RenkuOS/Source/pull/2194">#2194</a></p>
+          <p>list.Add(list) copies twice what fits; BStringList::Replace can share a freed buffer; owning BObjectList assignment and a failed unarchive leak.</p></div></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">20</span><h3>The riskiest code has no tests, and some tests are off or broken</h3><span class="pill s-working">In progress</span></div>
+          <div class="body"><p class="where"><code>src/tests/kits/support</code> · Archiving · <a href="https://github.com/RenkuOS/Source/pull/2202">#2202</a></p>
+          <p>No tests for BBufferIO writes, BBufferedDataIO, Base64, BArchiver or BList; 13 archive tests switched off; the URL IDN test fails on main.</p></div></div></div>
+  <h2>Smaller findings</h2>
+      <table>
+        <thead><tr><th>Finding</th><th>Status</th><th>Notes</th></tr></thead>
+        <tbody><tr><td>swap_data() writes past the buffer for a partial item</td><td><span class="pill s-review">In review</span> <a href="https://github.com/RenkuOS/Source/pull/2116">#2116</a></td><td>Already fixed in the Storage Kit work.</td></tr><tr><td>The Mail Kit&#x27;s Base64 buffer is too small for 1-byte input</td><td><span class="pill s-open">Not fixed</span> </td><td>mail_util.cpp:723; found while fixing Base64.</td></tr><tr><td>BBufferedDataIO::Read() returns unwritten data when its buffer is dirty</td><td><span class="pill s-open">Not fixed</span> </td><td>Found while fixing #2198.</td></tr><tr><td>&quot;host:80abc&quot; still gives port 80</td><td><span class="pill s-open">Not fixed</span> </td><td>An existing upstream test requires junk after the port to be accepted; needs a decision.</td></tr><tr><td>About 60 more</td><td><span class="pill s-open">Not fixed</span> </td><td>Listed in the audit report; left for later.</td></tr></tbody>
+      </table>
+    
+  <footer>
+    Audits and fixes by Claude (Claude Code) for <a href="https://github.com/idumych">idumych</a>.
+    Every fix is tested old-against-new in a Renku OS VM before its PR is opened; what wasn't tested is said in each PR.
+    PR state and CI load live from the GitHub API. Source data: <a href="support.json">support.json</a>, page built by <a href="https://github.com/idumych/pkgman-audit/blob/main/build.py">build.py</a>.
+  </footer>
+</main>
+<script>
+const REPO = "RenkuOS/Source";
+document.getElementById("filters").addEventListener("click", e => {
+  const k = e.target.dataset.k; if (!k) return;
+  document.querySelectorAll("#filters button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k));
+  document.querySelectorAll("#findings .finding").forEach(f => {
+    f.hidden = !(k === "all" || f.dataset.status === k || f.dataset.group === k);
+  });
+  document.querySelectorAll("#findings .grouplabel").forEach(g => {
+    g.hidden = ![...document.querySelectorAll(`#findings .finding[data-group="${g.dataset.group}"]`)].some(f => !f.hidden);
+  });
+});
+async function prState(n) {
+  try {
+    const pr = await (await fetch(`https://api.github.com/repos/${REPO}/pulls/${n}`)).json();
+    if (!pr.number) return null;
+    let checks = "";
+    try {
+      const runs = await (await fetch(`https://api.github.com/repos/${REPO}/commits/${pr.head.sha}/check-runs?per_page=50`)).json();
+      const list = runs.check_runs || [];
+      const ok = list.filter(r => r.conclusion === "success").length;
+      const bad = list.filter(r => r.conclusion && !["success","skipped","neutral"].includes(r.conclusion)).length;
+      const pending = list.filter(r => r.status !== "completed").length;
+      if (list.length) checks = ` · CI: ${ok} passed` + (bad ? `, ${bad} failed` : "") + (pending ? `, ${pending} running` : "");
+    } catch (e) {}
+    return `${pr.merged_at ? "merged" : pr.state} · +${pr.additions} −${pr.deletions}${checks}`;
+  } catch (e) { return null; }
+}
+(async () => {
+  const nums = [...new Set([...document.querySelectorAll("[data-pr]")].map(e => e.dataset.pr))];
+  for (const n of nums) {
+    const st = await prState(n);
+    if (st) document.querySelectorAll(`[data-pr="${n}"] .live`).forEach(el => el.textContent = st);
+  }
+})();
+</script>
+</body>
+</html>
