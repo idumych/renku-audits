@@ -4,27 +4,28 @@
  "page": "support.html",
  "tab": "RenkuOS/Source · Support Kit",
  "title": "Support Kit audit: findings and fixes",
- "updated": "2026-12-26",
+ "updated": "2026-12-27",
  "base": "27a49e5532",
- "summary": "An audit of the Support Kit (strings and lists, data streams, compression and Base64, archiving, URLs, dates and job queues) on RenkuOS/Source main found 20 problems plus about 60 smaller ones. All 20 now have a fix in one of 23 draft pull requests, #2185 to #2207, each with a test that fails on the old code and passes on the new, run in a test VM. The swap_data() overflow it also found was already fixed in #2116. The PRs are waiting for CI and a review with the review skill before they leave draft.",
+ "summary": "An audit of the Support Kit (strings and lists, data streams, compression and Base64, archiving, URLs, dates and job queues) on RenkuOS/Source main found 20 problems plus about 60 smaller ones. All 20 now have a fix in a pull request, #2185 to #2209, each with a test that fails on the old code and passes on the new, run in a test VM. Reviews of those PRs found one more heap overflow already on main, in ReplaceLast(), now fixed in #2209, and caught a test that had been deleted by mistake. Every PR went through the review skill before leaving draft, and all 25 are now in review.",
  "areas": [
   {
    "id": "str",
    "name": "Strings and lists",
-   "state": "working",
+   "state": "review",
    "prs": [
     2191,
+    2209,
     2192,
     2193,
     2194,
     2195
    ],
-   "note": "Replace size overflow, negative offsets, a string used as its own source (also fixes escaping a shared string), lists added to themselves, and 15 lines of unused code. #2193 merges after #2191."
+   "note": "Replace size overflow, a ReplaceLast() heap overflow already on main that the review found (#2209), negative offsets, a string used as its own source (also fixes escaping a shared string), lists added to themselves, and 15 lines of unused code. Merge #2191, then #2209, then #2193."
   },
   {
    "id": "io",
    "name": "Data streams and encodings",
-   "state": "working",
+   "state": "review",
    "prs": [
     2196,
     2197,
@@ -32,12 +33,12 @@
     2199,
     2200
    ],
-   "note": "BBufferIO writes, flushes and seeks, BMemoryIO and BMallocIO bounds, BBufferedDataIO errors, zstd frames checked with the zstd tool, and Base64."
+   "note": "BBufferIO writes, flushes and seeks (also checked with bfs_tools' recover on a scratch BFS image), BMemoryIO and BMallocIO bounds, BBufferedDataIO errors, zstd frames checked with the zstd tool, and Base64."
   },
   {
    "id": "arch",
    "name": "Archiving",
-   "state": "working",
+   "state": "review",
    "prs": [
     2201,
     2202,
@@ -47,21 +48,22 @@
     2206,
     2207
    ],
-   "note": "No debugger() for a bad archive, the archive tests running again (#2203 with #2202), a nesting limit, two leaks (#2206 changes a public header, so it needs two approvals), and unused code."
+   "note": "No debugger() for a bad archive, the archive tests running again (#2203 with #2202), a nesting limit of 128 measured against real view classes, two leaks (#2206 changes a public header, so it needs two approvals), and unused code."
   },
   {
    "id": "url",
    "name": "URLs, dates and jobs",
-   "state": "working",
+   "state": "review",
    "prs": [
     2185,
     2186,
     2187,
     2188,
+    2208,
     2189,
     2190
    ],
-   "note": "File URLs with spaces, bad hosts made invalid, BDateTime !=, beep() results, job queue fields, and the broken URL tests."
+   "note": "File URLs with spaces (checked in WebPositive), bad hosts made invalid, BDateTime !=, beep() results, job queue fields, the failing IDN test, and a 5-line cleanup split out of #2188 (#2208)."
   }
  ],
  "findings": [
@@ -71,7 +73,7 @@
    "title": "Any app can stop an app that has a shelf, like the Desktop",
    "where": "Archivable.cpp:344-349",
    "problem": "An archive naming the class \"BArchivable\", sent to a shelf by scripting, makes the receiving app drop into the debugger.",
-   "status": "working",
+   "status": "fixed",
    "area": "arch",
    "pr": 2201
   },
@@ -81,7 +83,7 @@
    "title": "Search-and-replace can write gigabytes past a small buffer",
    "where": "String.cpp:2680",
    "problem": "The new length is computed in 32 bits and wraps: 65,536 \"x\" each replaced by 65,537 bytes allocates 64 KB, then writes about 4 GB.",
-   "status": "working",
+   "status": "fixed",
    "area": "str",
    "pr": 2191
   },
@@ -91,7 +93,7 @@
    "title": "BBufferIO overflows its buffer on ordinary writes",
    "where": "BufferIO.cpp:117-153",
    "problem": "Writes are never checked against the buffer size: the sixth 100-byte write into a 512-byte buffer goes 88 bytes past it, and gaps get heap garbage saved to the file.",
-   "status": "working",
+   "status": "fixed",
    "area": "io",
    "pr": 2196
   },
@@ -101,7 +103,7 @@
    "title": "BMemoryIO claims more data than its memory holds",
    "where": "DataIO.cpp:377-390",
    "problem": "A write past the end returns 0 but still sets the length, so a later read copies past the caller's buffer.",
-   "status": "working",
+   "status": "fixed",
    "area": "io",
    "pr": 2197
   },
@@ -111,7 +113,7 @@
    "title": "BMallocIO reads and writes before its memory at negative positions",
    "where": "DataIO.cpp:481-515",
    "problem": "Seek(-5, SEEK_END) is allowed, and the next Write copies to 5 bytes before the memory block.",
-   "status": "working",
+   "status": "fixed",
    "area": "io",
    "pr": 2197
   },
@@ -121,7 +123,7 @@
    "title": "Negative offsets in Remove() and SetByteAt() write before the string",
    "where": "String.cpp:856-862, 1955-1962",
    "problem": "Only the upper bound is checked; a failed FindFirst() (-1) passed in corrupts the length or the heap.",
-   "status": "working",
+   "status": "fixed",
    "area": "str",
    "pr": 2192
   },
@@ -131,7 +133,7 @@
    "title": "s += s and similar calls read freed memory",
    "where": "String.cpp (append, prepend, insert, SetTo, SetToFormat)",
    "problem": "Growing the buffer can free the source text before it is copied when the source is the string itself.",
-   "status": "working",
+   "status": "fixed",
    "area": "str",
    "pr": 2193
   },
@@ -141,7 +143,7 @@
    "title": "A file with a space in its name can't be opened as a URL",
    "where": "Url.cpp:199-233",
    "problem": "BUrl(BPath) throws the encoded path away, so \"My Page.html\" becomes just \"file:\".",
-   "status": "working",
+   "status": "fixed",
    "area": "url",
    "pr": 2185
   },
@@ -151,7 +153,7 @@
    "title": "BDateTime != says different times are equal",
    "where": "DateTime.cpp:1448-1452",
    "problem": "It uses && where || is needed: 10:00 and 11:00 on the same day are neither equal nor unequal.",
-   "status": "working",
+   "status": "fixed",
    "area": "url",
    "pr": 2186
   },
@@ -161,7 +163,7 @@
    "title": "A deeply nested archive overflows the stack",
    "where": "ArchivingManagers.cpp:294-298",
    "problem": "Objects in a managed archive load the objects they refer to with no depth limit; a 5,000-deep chain crashes the thread.",
-   "status": "working",
+   "status": "fixed",
    "area": "arch",
    "pr": 2204
   },
@@ -171,7 +173,7 @@
    "title": "Loading an unknown class leaves another app's code loaded",
    "where": "Archivable.cpp:699-731",
    "problem": "instantiate_object() loads the add-on an archive names and never unloads it when the class isn't there.",
-   "status": "working",
+   "status": "fixed",
    "area": "arch",
    "pr": 2203
   },
@@ -181,7 +183,7 @@
    "title": "BBufferedDataIO spins forever on a failing stream and loses read data",
    "where": "BufferedDataIO.cpp:89-134, 192-206",
    "problem": "Flush() reports success when the write failed, so Write() loops at 100% CPU; a big Read() drops bytes it already copied.",
-   "status": "working",
+   "status": "fixed",
    "area": "io",
    "pr": 2198
   },
@@ -191,7 +193,7 @@
    "title": "BBufferIO loses writes and seeks the wrong way from the end",
    "where": "BufferIO.cpp:76-82, 172-180, 216-220",
    "problem": "Short writes count as complete, flush errors are ignored, and Seek(-10, SEEK_END) goes past the end.",
-   "status": "working",
+   "status": "fixed",
    "area": "io",
    "pr": 2196
   },
@@ -201,7 +203,7 @@
    "title": "Zstd streams are never finished, and cut-off input reads as complete",
    "where": "ZstdCompressionAlgorithm.cpp",
    "problem": "The compressor never ends its frame, so the zstd tool calls the output truncated; the decompressor accepts truncated input.",
-   "status": "working",
+   "status": "fixed",
    "area": "io",
    "pr": 2199
   },
@@ -211,7 +213,7 @@
    "title": "Base64 turns a bad line into garbage and writes a byte too many",
    "where": "Base64.cpp:49-53, 106-117",
    "problem": "After a line with a bad character the decoder mixes it into the next line; the encoder always writes one byte past its output.",
-   "status": "working",
+   "status": "fixed",
    "area": "io",
    "pr": 2200
   },
@@ -221,7 +223,7 @@
    "title": "beep() always reports failure",
    "where": "Beep.cpp:27-58",
    "problem": "libbe expects an \"error\" field the media servers never send, so even a sound that played returns B_BAD_REPLY.",
-   "status": "working",
+   "status": "fixed",
    "area": "url",
    "pr": 2187
   },
@@ -231,7 +233,7 @@
    "title": "A URL's host is cut short at a bad character and still valid",
    "where": "Url.cpp:1219-1270",
    "problem": "http://good.com&.evil.com/ became host good.com with no error.",
-   "status": "working",
+   "status": "fixed",
    "area": "url",
    "pr": 2188
   },
@@ -241,7 +243,7 @@
    "title": "Job queues use values that were never set",
    "where": "JobQueue.cpp:340-354, Job.cpp:57-67",
    "problem": "A failed setup deletes a random semaphore; jobs cancelled because a dependency failed report a random result in pkgman.",
-   "status": "working",
+   "status": "fixed",
    "area": "url",
    "pr": 2189
   },
@@ -251,7 +253,7 @@
    "title": "Lists leak or overflow when given themselves",
    "where": "StringList.cpp, List.cpp, ObjectList.h, Archivable.h",
    "problem": "list.Add(list) copies twice what fits; BStringList::Replace can share a freed buffer; owning BObjectList assignment and a failed unarchive leak.",
-   "status": "working",
+   "status": "fixed",
    "area": "str",
    "pr": 2194
   },
@@ -261,12 +263,18 @@
    "title": "The riskiest code has no tests, and some tests are off or broken",
    "where": "src/tests/kits/support",
    "problem": "No tests for BBufferIO writes, BBufferedDataIO, Base64, BArchiver or BList; 13 archive tests switched off; the URL IDN test fails on main.",
-   "status": "working",
+   "status": "partial",
    "area": "arch",
    "pr": 2202
   }
  ],
  "smaller": [
+  {
+   "title": "ReplaceLast()/IReplaceLast() with a longer replacement write past the heap block",
+   "status": "review",
+   "note": "Already on main; found by the review of #2193.",
+   "pr": 2209
+  },
   {
    "title": "swap_data() writes past the buffer for a partial item",
    "status": "review",
@@ -289,6 +297,11 @@
    "note": "An existing upstream test requires junk after the port to be accepted; needs a decision."
   },
   {
+   "title": "Double free in linprog's Constraint.cpp",
+   "status": "open",
+   "note": "Found by the review of #2206; outside the Support Kit."
+  },
+  {
    "title": "About 60 more",
    "status": "open",
    "note": "Listed in the audit report; left for later."
@@ -301,7 +314,7 @@
   "2187": "support: read the media servers' replies in beep()",
   "2188": "support: make a BUrl with a bad character in its host invalid",
   "2189": "support: initialise JobQueue and BJob fields left unset",
-  "2190": "support: fix UrlTest IDNTest and drop UrlConcurrencyTest",
+  "2190": "support: make UrlTest IDNTest check what BUrl does",
   "2191": "BString: refuse lengths that do not fit in int32",
   "2192": "BString: don't write before the buffer for negative offsets",
   "2193": "BString: copy the source first when it is the string's own text",
@@ -318,6 +331,8 @@
   "2204": "support: limit how deep a managed archive can nest objects",
   "2205": "support: don't leak the object of a failed managed unarchiving",
   "2206": "ObjectList.h: delete owned items in operator=",
-  "2207": "support: drop unused code from the archiving sources"
+  "2207": "support: drop unused code from the archiving sources",
+  "2208": "support: drop an unreachable branch from BUrl::SetPath()",
+  "2209": "BString: grow the buffer before opening a gap in _OpenAtBy()"
  }
 }
