@@ -283,23 +283,32 @@
   },
   {
    "title": "The Mail Kit's Base64 buffer is too small for 1-byte input",
-   "status": "open",
-   "note": "mail_util.cpp:723; found while fixing Base64."
+   "status": "review",
+   "note": "mail_util.cpp:723; found while fixing Base64.",
+   "pr": 2245
   },
   {
    "title": "BBufferedDataIO::Read() returns unwritten data when its buffer is dirty",
-   "status": "open",
-   "note": "Found while fixing #2198."
+   "status": "review",
+   "note": "Found while fixing #2198.",
+   "pr": 2246
   },
   {
    "title": "\"host:80abc\" still gives port 80",
    "status": "open",
-   "note": "An existing upstream test requires junk after the port to be accepted; needs a decision."
+   "note": "Left to the maintainers: issue #2244 (an upstream test requires the current behaviour)."
   },
   {
    "title": "Double free in linprog's Constraint.cpp",
-   "status": "open",
-   "note": "Found by the review of #2206; outside the Support Kit."
+   "status": "review",
+   "note": "Found by the review of #2206; outside the Support Kit.",
+   "pr": 2248
+  },
+  {
+   "title": "BBufferIO::SetSize() kept data past the new end",
+   "status": "review",
+   "note": "Found while fixing #2196; stacked on it.",
+   "pr": 2247
   },
   {
    "title": "About 60 more",
@@ -333,6 +342,10 @@
   "2206": "ObjectList.h: delete owned items in operator=",
   "2207": "support: drop unused code from the archiving sources",
   "2208": "support: drop an unreachable branch from BUrl::SetPath()",
-  "2209": "BString: grow the buffer before opening a gap in _OpenAtBy()"
+  "2209": "BString: grow the buffer before opening a gap in _OpenAtBy()",
+  "2245": "mail: allocate enough for base64 header words",
+  "2246": "support: flush BBufferedDataIO before reading",
+  "2247": "support: drop BBufferIO data past the end on SetSize()",
+  "2248": "linprog: fix double free in Constraint::SetLeftSide()"
  }
 }
