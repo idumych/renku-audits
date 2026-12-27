@@ -6,7 +6,7 @@
  "title": "Support Kit audit: findings and fixes",
  "updated": "2026-12-27",
  "base": "27a49e5532",
- "summary": "An audit of the Support Kit (strings and lists, data streams, compression and Base64, archiving, URLs, dates and job queues) on RenkuOS/Source main found 20 problems plus about 60 smaller ones. All 20 now have a fix in a pull request, #2185 to #2209, each with a test that fails on the old code and passes on the new, run in a test VM. Reviews of those PRs found one more heap overflow already on main, in ReplaceLast(), now fixed in #2209, and caught a test that had been deleted by mistake. Every PR went through the review skill before leaving draft, and all 25 are now in review.",
+ "summary": "An audit of the Support Kit (strings and lists, data streams, compression and Base64, archiving, URLs, dates and job queues) on RenkuOS/Source main found 20 problems plus about 60 smaller ones. There are now 54 pull requests: the 20 main findings (#2185-#2209), four follow-ups (#2245-#2248), and a second round of 25 fixes for the smaller findings and bugs found while testing. 22 are merged and the rest are in review. Every fix comes with a test that fails on the old code and passes on the new, run in a test VM, and went through the review skill before leaving draft. Two issues are open for the maintainers: #2244 (junk after a URL port) and #2300 (libroot localtime).",
  "areas": [
   {
    "id": "str",
@@ -18,9 +18,14 @@
     2192,
     2193,
     2194,
-    2195
+    2195,
+    2288,
+    2289,
+    2290,
+    2291,
+    2299
    ],
-   "note": "Replace size overflow, a ReplaceLast() heap overflow already on main that the review found (#2209), negative offsets, a string used as its own source (also fixes escaping a shared string), lists added to themselves, and 15 lines of unused code. Merge #2191, then #2209, then #2193."
+   "note": "Replace size overflow, a ReplaceLast() heap overflow already on main that the review found (#2209), negative offsets, a string used as its own source (also fixes escaping a shared string), lists added to themselves, and 15 lines of unused code. Merge #2191, then #2209, then #2193. Round 2 (#2288-#2291, #2299): negative lengths in StartsWith/EndsWith, empty strings passed to libc as NULL, out-of-memory paths (one a heap overflow), BStringList join overflow, and source offsets that read outside the buffer."
   },
   {
    "id": "io",
@@ -31,9 +36,13 @@
     2197,
     2198,
     2199,
-    2200
+    2200,
+    2275,
+    2276,
+    2277,
+    2278
    ],
-   "note": "BBufferIO writes, flushes and seeks (also checked with bfs_tools' recover on a scratch BFS image), BMemoryIO and BMallocIO bounds, BBufferedDataIO errors, zstd frames checked with the zstd tool, and Base64."
+   "note": "BBufferIO writes, flushes and seeks (also checked with bfs_tools' recover on a scratch BFS image), BMemoryIO and BMallocIO bounds, BBufferedDataIO errors, zstd frames checked with the zstd tool, and Base64. Round 2 (#2275-#2278): Write() losing read-ahead data, interrupted reads not retried and Seek() returning 0, BMallocIO showing old data after a shrink, and BBufferIO without a stream."
   },
   {
    "id": "arch",
@@ -46,9 +55,17 @@
     2204,
     2205,
     2206,
-    2207
+    2207,
+    2293,
+    2294,
+    2295,
+    2296,
+    2297,
+    2298,
+    2292,
+    2306
    ],
-   "note": "No debugger() for a bad archive, the archive tests running again (#2203 with #2202), a nesting limit of 128 measured against real view classes, two leaks (#2206 changes a public header, so it needs two approvals), and unused code."
+   "note": "No debugger() for a bad archive, the archive tests running again (#2203 with #2202), a nesting limit of 128 measured against real view classes, two leaks (#2206 changes a public header, so it needs two approvals), and unused code. Round 2 (#2292-#2298, #2306): BStackOrHeapArray copies, a failed nested archive deleting the caller's message, BList overflows, BBlockCache::Save(NULL), owning ReplaceItem, the Shelf unloading an error code, and two linprog bugs found on the way (variables counted twice, and a double free that crashed an ALM app); Stack & Tile and replicants smoke-tested on CI builds."
   },
   {
    "id": "url",
@@ -61,9 +78,17 @@
     2188,
     2208,
     2189,
-    2190
+    2190,
+    2282,
+    2283,
+    2284,
+    2285,
+    2286,
+    2301,
+    2302,
+    2303
    ],
-   "note": "File URLs with spaces (checked in WebPositive), bad hosts made invalid, BDateTime !=, beep() results, job queue fields, the failing IDN test, and a 5-line cleanup split out of #2188 (#2208)."
+   "note": "File URLs with spaces (checked in WebPositive), bad hosts made invalid, BDateTime !=, beep() results, job queue fields, the failing IDN test, and a 5-line cleanup split out of #2188 (#2208). Round 2 (#2282-#2286, #2301-#2303): JobQueue cancels and deadlines, the 1582 gap in AddYears, BStopWatch output, empty URL queries, BTime docs, CurrentDateTime at midnight, and a beep timeout. Issue #2300 reports wrong localtime() results in libroot."
   }
  ],
  "findings": [
@@ -271,7 +296,7 @@
  "smaller": [
   {
    "title": "ReplaceLast()/IReplaceLast() with a longer replacement write past the heap block",
-   "status": "review",
+   "status": "fixed",
    "note": "Already on main; found by the review of #2193.",
    "pr": 2209
   },
@@ -311,9 +336,14 @@
    "pr": 2247
   },
   {
-   "title": "About 60 more",
+   "title": "Round 2: 24 more fixes from the smaller findings, plus 2 linprog bugs found while testing",
+   "status": "review",
+   "note": "Each has a test that fails on the old code and passes on the new, CI on every platform and a review before leaving draft."
+  },
+  {
+   "title": "About 30 more",
    "status": "open",
-   "note": "Listed in the audit report; left for later."
+   "note": "Behaviour quirks kept on purpose (CharacterDeescape, FindLast, HashValue) and performance-only items."
   }
  ],
  "pr_titles": {
@@ -346,6 +376,31 @@
   "2245": "mail: allocate enough for base64 header words",
   "2246": "support: flush BBufferedDataIO before reading",
   "2247": "support: drop BBufferIO data past the end on SetSize()",
-  "2248": "linprog: fix double free in Constraint::SetLeftSide()"
+  "2248": "linprog: fix double free in Constraint::SetLeftSide()",
+  "2275": "support: keep BBufferedDataIO read-ahead data on Write()",
+  "2276": "support: fix BDataPositionIOWrapper::Seek() and *AtExactly() retries",
+  "2277": "support: zero what BMallocIO::SetSize() cuts off",
+  "2278": "support: don't crash in BBufferIO() without a stream",
+  "2282": "support: JobQueue: abort the dependants of a canceled job",
+  "2283": "support: JobQueue: keep the Pop() deadline across wakeups",
+  "2284": "support: BDate::AddYears: step over the 1582 calendar gap",
+  "2285": "support: BStopWatch: print elapsed times as 64-bit values",
+  "2286": "support: BUrl: keep an empty query when resolving a reference",
+  "2288": "BString: return false from StartsWith/EndsWith for a negative length",
+  "2289": "BString: don't pass a NULL buffer to libc",
+  "2290": "BString: leave the string unchanged when an allocation fails",
+  "2291": "BStringList: fix Join() length overflow and Remove() of the list itself",
+  "2292": "linprog: count variable references once per constraint",
+  "2293": "StackOrHeapArray.h: make BStackOrHeapArray non-copyable",
+  "2294": "support: fix BArchiveManager when archiving fails",
+  "2295": "support: fix BList overflows in RemoveItems() and _ResizeArray()",
+  "2296": "support: ignore Save(NULL) in BBlockCache",
+  "2297": "ObjectList.h: don't delete an item replaced by itself",
+  "2298": "interface: don't count a failed replicant's error code as its image",
+  "2299": "BString: clamp offsets into the source string",
+  "2301": "docs: BTime: describe how the time parts are added up",
+  "2302": "support: BDateTime::CurrentDateTime: read the clock once",
+  "2303": "support: beep(): give up on a media server that does not reply",
+  "2306": "linprog: fix double free when merging summands of one variable"
  }
 }
