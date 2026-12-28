@@ -11,7 +11,7 @@ e = lambda s: html.escape(str(s or ""))
 pill = lambda s: f'<span class="pill s-{e(s)}">{e(LABEL.get(s, s))}</span>'
 link = lambda n: f'<a href="https://github.com/{REPO}/pull/{n}">#{n}</a>' if n else ""
 count = lambda items, s: sum(1 for x in items if x["status"] == s)
-KITS = ["data.json", "locale.json", "storage.json", "app.json", "support.json"]  # Package, Locale, Storage, App, Support
+KITS = ["data.json", "locale.json", "storage.json", "app.json", "support.json", "network.json"]  # Package, Locale, Storage, App, Support, Network
 kits = [(f, json.loads((here / f).read_text())) for f in KITS]
 
 def nav(current):
@@ -104,7 +104,7 @@ all_items = [x for _, d in kits for x in d["findings"] + d["smaller"]]
 all_prs = {n for _, d in kits for n in kit_prs(d)}
 stats = [(len(all_items), "findings in all"), (count(all_items, "fixed"), "fixed in a PR"),
          (count(all_items, "working"), "being fixed now"), (len(all_prs), "pull requests")]
-state = lambda d: "working" if count(d["findings"], "working") else "review"
+state = lambda d: "working" if count(d["findings"], "working") else ("review" if kit_prs(d) else "open")
 def prange(d):
     p = kit_prs(d)
     return f"PRs #{p[0]} to #{p[-1]}" if len(p) > 3 else ("PRs " + ", ".join(f"#{n}" for n in p) if p else "No PRs yet")

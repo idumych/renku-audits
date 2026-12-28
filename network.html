@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network stack audit: findings</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #fff; --ink: #1d1d1f; --muted: #5f6368; --line: #e3e1da;
+    --tab: #ffcb00; --fixed: #1a7f37; --working: #9a6700; --open: #cf222e; --partial: #0969da;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141416; --card: #1d1d21; --ink: #ececec; --muted: #a0a0a8; --line: #2e2e34;
+      --fixed: #3fb950; --working: #d29922; --open: #f85149; --partial: #58a6ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+  header .tab { display: inline-block; background: var(--tab); color: #000; font-weight: 700;
+    padding: 4px 14px; border-radius: 3px 3px 0 0; font-size: 14px; }
+  header .bar { border-top: 3px solid var(--tab); padding-top: 14px; }
+  h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; }
+  h2 { margin: 40px 0 12px; font-size: 20px; }
+  p.lead { color: var(--muted); margin: 0 0 6px; max-width: 70ch; }
+  .meta { color: var(--muted); font-size: 13px; }
+  code { font: 13px/1.4 ui-monospace, "Noto Sans Mono", monospace; overflow-wrap: anywhere; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 26px; line-height: 1.1; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .areas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .interview { margin: 28px 0 8px; padding: 18px 22px; background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--tab); border-radius: 8px; }
+  .interview .kicker { margin: 0; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .interview h2 { margin: 4px 0 6px; font-size: 24px; font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+  .interview .standfirst { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
+  .interview .q { margin: 12px 0 2px; font-weight: 700; }
+  .interview .q::before { content: "Q: "; color: var(--working); }
+  .interview .a { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 15.5px; line-height: 1.5; }
+  .interview .byline { margin: 14px 0 0; font-size: 13px; color: var(--muted); font-style: italic; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; }
+  .card p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px;
+    border: 1px solid currentColor; white-space: nowrap; }
+  .s-fixed, .s-done { color: var(--fixed); } .s-working { color: var(--working); }
+  .s-open { color: var(--open); } .s-partial, .s-review { color: var(--partial); }
+  .prs { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .pr { font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pr a { color: inherit; font-weight: 600; }
+  .checks { color: var(--muted); font-size: 13px; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .filters button { font: inherit; font-size: 14px; background: var(--card); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .finding { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 16px; margin-bottom: 10px; }
+  .finding .top { display: flex; gap: 10px; align-items: baseline; }
+  .finding .n { font-weight: 700; color: var(--muted); min-width: 2ch; }
+  .finding h3 { margin: 0; font-size: 16px; flex: 1; }
+  .finding .body { margin: 6px 0 0 calc(2ch + 10px); font-size: 14px; }
+  .finding .body p { margin: 4px 0; }
+  .finding .where { color: var(--muted); }
+  .finding .res { border-left: 3px solid var(--fixed); padding-left: 10px; }
+  .grouplabel { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line);
+    border-radius: 8px; overflow: hidden; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  tr:last-child td { border-bottom: 0; }
+  nav.kits { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 18px; font-size: 14px; }
+  nav.kits a { color: var(--ink); text-decoration: none; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+  nav.kits a[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .kitcard h3 a { color: inherit; } .kitcard .nums { margin-top: 8px; font-size: 14px; color: var(--ink); }
+  footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
+  a { color: var(--partial); }
+  @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } .areas { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <nav class="kits"><a href="index.html">All kits</a><a href="package.html">Package Kit</a><a href="locale.html">Locale Kit</a><a href="storage.html">Storage Kit</a><a href="app.html">App Kit</a><a href="support.html">Support Kit</a><a href="network.html" aria-current="page">Network stack</a></nav>
+  <header>
+    <span class="tab">RenkuOS/Source · Network stack</span>
+    <div class="bar">
+      <h1>Network stack audit: findings</h1>
+      <p class="lead">An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs; none has a fix yet. They were found by reading the code and have not been reproduced on a running system. Drivers, PPP, Bluetooth and the command-line tools were not read. As a rule, security problems go to the maintainers privately and are not listed on this page.</p>
+      <p class="meta">Audited <code>115aa03</code> on <a href="https://github.com/RenkuOS/Source">RenkuOS/Source</a> main · last updated 2026-12-28</p>
+    </div>
+  </header>
+  
+  <div class="stats"><div class="stat"><b>16</b><span>findings in all</span></div><div class="stat"><b>0</b><span>fixed in a PR</span></div><div class="stat"><b>0</b><span>being fixed now</span></div><div class="stat"><b>0</b><span>pull requests</span></div></div>
+  <h2>Who is fixing what</h2>
+  <div class="areas">
+        <div class="card"><h3>TCP <span class="pill s-open">Not fixed</span></h3><p>Connecting, closing, probing and waiting for data. Several open pull requests already touch this code.</p>
+        <div class="prs"></div></div>
+        <div class="card"><h3>Sockets and devices <span class="pill s-open">Not fixed</span></h3><p>The code between programs and the protocols, and the tunnel device.</p>
+        <div class="prs"></div></div>
+        <div class="card"><h3>net_server <span class="pill s-open">Not fixed</span></h3><p>DHCP, DHCPv6 and IPv6 address setup.</p>
+        <div class="prs"></div></div>
+        <div class="card"><h3>HTTP and TLS <span class="pill s-open">Not fixed</span></h3><p>libnetapi, libnetservices and libnetservices2.</p>
+        <div class="prs"></div></div></div>
+  <h2>Findings</h2>
+  <div class="filters" id="filters"><button aria-pressed="true" data-k="all">All</button><button aria-pressed="false" data-k="must">Must fix</button><button aria-pressed="false" data-k="should">Should fix</button><button aria-pressed="false" data-k="nice">Nice to have</button></div>
+  <div id="findings"><p class="grouplabel" data-group="must">Must fix</p>
+<div class="finding" data-status="open" data-group="must">
+          <div class="top"><span class="n">1</span><h3>DHCP renews too late, so the address is used after its lease ends</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>DHCPClient.cpp:732-744</code> · net_server</p>
+          <p>When the server sends no renewal times, the ones worked out for the first lease are kept and the request time is added to them again at every renewal. With a one-hour lease the third renewal comes after the lease has ended, and the gap keeps growing. The server can then give the address to another machine.</p></div></div>
+<div class="finding" data-status="open" data-group="must">
+          <div class="top"><span class="n">2</span><h3>close() drops unsent data after two minutes</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>protocols/tcp/TCPEndpoint.cpp:648, :3632</code> · TCP</p>
+          <p>Closing a socket starts a 120-second timer that frees the connection even if data is still queued. A client that reads slowly gets a cut-off download.</p></div></div>
+<div class="finding" data-status="open" data-group="must">
+          <div class="top"><span class="n">3</span><h3>One lost packet can stall an upload for good</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>protocols/tcp/TCPEndpoint.cpp:3608</code> · TCP</p>
+          <p>When the receiver has no room, TCP probes with an empty segment that the receiver doesn&#x27;t have to answer. If the packet saying there is room again is lost, neither side sends anything more.</p></div></div>
+<div class="finding" data-status="open" data-group="must">
+          <div class="top"><span class="n">4</span><h3>A redirected download can come back empty and still report success</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>libnetservices/HttpRequest.cpp:939</code> · HTTP and TLS</p>
+          <p>After a redirect, the old status code is still set while the new reply is being read. If the new status line arrives in two pieces, the body is thrown away and the request returns B_OK.</p></div></div>
+<p class="grouplabel" data-group="should">Should fix</p>
+<div class="finding" data-status="open" data-group="should">
+          <div class="top"><span class="n">5</span><h3>A second connect() keeps the first one&#x27;s route</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>protocols/tcp/TCPEndpoint.cpp:707, :3204</code> · TCP</p>
+          <p>After a refused connection, the socket keeps its route and its delete-on-close flag. A retry to another host can go out by the wrong interface, and unsent data is lost when the socket is closed. Close to PR #2358, which doesn&#x27;t cover this part.</p></div></div>
+<div class="finding" data-status="open" data-group="should">
+          <div class="top"><span class="n">6</span><h3>recv() with MSG_WAITALL can return early</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>protocols/tcp/TCPEndpoint.cpp:1070-1098</code> · TCP</p>
+          <p>A pushed segment ends the wait, so a program that asks for 1000 bytes can get 400. If it asks for more than the receive buffer holds, both sides can wait for each other.</p></div></div>
+<div class="finding" data-status="open" data-group="should">
+          <div class="top"><span class="n">7</span><h3>SO_KEEPALIVE is accepted but does nothing</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>stack/net_socket.cpp:1695</code> · TCP</p>
+          <p>The option is stored and never read, so connections to machines that have gone away are never noticed while idle.</p></div></div>
+<div class="finding" data-status="open" data-group="should">
+          <div class="top"><span class="n">8</span><h3>Without a DHCP server there is no 169.254.x.x address</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>AutoconfigPolicy.h:186, DHCPClient.cpp:1231</code> · net_server</p>
+          <p>When looking for a server times out, the client moves on to another state instead of reporting the failure, so the link-local fallback isn&#x27;t reached. Two computers on one cable get no IPv4 address.</p></div></div>
+<div class="finding" data-status="open" data-group="should">
+          <div class="top"><span class="n">9</span><h3>The IPv6 duplicate address check stops after 0.2 seconds</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>IPv6Dad.cpp:234</code> · net_server</p>
+          <p>The one-second wait is cut into 200 ms slices, and the first quiet slice ends the whole check. A host that answers a little later is missed.</p></div></div>
+<div class="finding" data-status="open" data-group="should">
+          <div class="top"><span class="n">10</span><h3>DHCPv6 takes &quot;no addresses&quot; as an offer</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>DHCPv6Client.cpp:572-585</code> · net_server</p>
+          <p>An answer without a usable address still counts as an offer, so the client asks for an address nobody offered. On networks that only give out DNS servers this way, they arrive minutes late.</p></div></div>
+<div class="finding" data-status="open" data-group="should">
+          <div class="top"><span class="n">11</span><h3>https to an IP address always fails the certificate check</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>libnetapi/SecureSocket.cpp:607</code> · HTTP and TLS</p>
+          <p>The address is compared with the certificate&#x27;s DNS names only, never with its IP addresses, so a valid certificate is refused.</p></div></div>
+<div class="finding" data-status="open" data-group="should">
+          <div class="top"><span class="n">12</span><h3>The end of an https reply can get stuck</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>libnetservices2/HttpSession.cpp:1054</code> · HTTP and TLS</p>
+          <p>The session waits for the socket, then does one 8 KB read. The rest of a larger TLS record stays inside OpenSSL, where waiting on the socket doesn&#x27;t see it, until the server sends more or closes.</p></div></div>
+<div class="finding" data-status="open" data-group="should">
+          <div class="top"><span class="n">13</span><h3>A large UDP sendmsg() is split instead of refused</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>stack/net_socket.cpp:1478</code> · Sockets and devices</p>
+          <p>The size check runs before the later buffers of the message are counted. A message over the send buffer goes out as several datagrams instead of failing with EMSGSIZE.</p></div></div>
+<div class="finding" data-status="open" data-group="should">
+          <div class="top"><span class="n">14</span><h3>Non-blocking reads on tunnel devices block</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>devices/tunnel/tunnel.cpp:195</code> · Sockets and devices</p>
+          <p>O_NONBLOCK is stored but not used when reading, so a VPN program that reads until there is nothing left stops there.</p></div></div>
+<p class="grouplabel" data-group="nice">Nice to have</p>
+<div class="finding" data-status="open" data-group="nice">
+          <div class="top"><span class="n">15</span><h3>750 lines that are never built</h3><span class="pill s-open">Not fixed</span></div>
+          <div class="body"><p class="where"><code>stack/simple_net_buffer.cpp, .h</code> · Sockets and devices</p>
+          <p>The file is commented out in the Jamfile. UserBuffer::PadToNext() has no callers either.</p></div></div></div>
+  <h2>Smaller findings</h2>
+      <table>
+        <thead><tr><th>Finding</th><th>Status</th><th>Notes</th></tr></thead>
+        <tbody><tr><td>IP_ADD_SOURCE_MEMBERSHIP fails for a second source</td><td><span class="pill s-open">Not fixed</span> </td><td>protocols/ipv4/multicast.cpp:231 returns EADDRINUSE once the group exists.</td></tr></tbody>
+      </table>
+    
+  <footer>
+    Audits and fixes by Claude (Claude Code) for <a href="https://github.com/idumych">idumych</a>.
+    Every fix is tested old-against-new in a Renku OS VM before its PR is opened; what wasn't tested is said in each PR.
+    PR state and CI load live from the GitHub API. Source data: <a href="network.json">network.json</a>, page built by <a href="https://github.com/idumych/pkgman-audit/blob/main/build.py">build.py</a>.
+  </footer>
+</main>
+<script>
+const REPO = "RenkuOS/Source";
+document.getElementById("filters").addEventListener("click", e => {
+  const k = e.target.dataset.k; if (!k) return;
+  document.querySelectorAll("#filters button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k));
+  document.querySelectorAll("#findings .finding").forEach(f => {
+    f.hidden = !(k === "all" || f.dataset.status === k || f.dataset.group === k);
+  });
+  document.querySelectorAll("#findings .grouplabel").forEach(g => {
+    g.hidden = ![...document.querySelectorAll(`#findings .finding[data-group="${g.dataset.group}"]`)].some(f => !f.hidden);
+  });
+});
+async function prState(n) {
+  try {
+    const pr = await (await fetch(`https://api.github.com/repos/${REPO}/pulls/${n}`)).json();
+    if (!pr.number) return null;
+    let checks = "";
+    try {
+      const runs = await (await fetch(`https://api.github.com/repos/${REPO}/commits/${pr.head.sha}/check-runs?per_page=50`)).json();
+      const list = runs.check_runs || [];
+      const ok = list.filter(r => r.conclusion === "success").length;
+      const bad = list.filter(r => r.conclusion && !["success","skipped","neutral"].includes(r.conclusion)).length;
+      const pending = list.filter(r => r.status !== "completed").length;
+      if (list.length) checks = ` · CI: ${ok} passed` + (bad ? `, ${bad} failed` : "") + (pending ? `, ${pending} running` : "");
+    } catch (e) {}
+    return `${pr.merged_at ? "merged" : pr.state} · +${pr.additions} −${pr.deletions}${checks}`;
+  } catch (e) { return null; }
+}
+(async () => {
+  const nums = [...new Set([...document.querySelectorAll("[data-pr]")].map(e => e.dataset.pr))];
+  for (const n of nums) {
+    const st = await prState(n);
+    if (st) document.querySelectorAll(`[data-pr="${n}"] .live`).forEach(el => el.textContent = st);
+  }
+})();
+</script>
+</body>
+</html>

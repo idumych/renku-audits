@@ -1,0 +1,185 @@
+{
+ "slug": "network",
+ "name": "Network stack",
+ "page": "network.html",
+ "tab": "RenkuOS/Source · Network stack",
+ "title": "Network stack audit: findings",
+ "updated": "2026-12-28",
+ "base": "115aa03",
+ "summary": "An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs; none has a fix yet. They were found by reading the code and have not been reproduced on a running system. Drivers, PPP, Bluetooth and the command-line tools were not read. As a rule, security problems go to the maintainers privately and are not listed on this page.",
+ "areas": [
+  {
+   "id": "tcp",
+   "name": "TCP",
+   "state": "open",
+   "prs": [],
+   "note": "Connecting, closing, probing and waiting for data. Several open pull requests already touch this code."
+  },
+  {
+   "id": "stack",
+   "name": "Sockets and devices",
+   "state": "open",
+   "prs": [],
+   "note": "The code between programs and the protocols, and the tunnel device."
+  },
+  {
+   "id": "serv",
+   "name": "net_server",
+   "state": "open",
+   "prs": [],
+   "note": "DHCP, DHCPv6 and IPv6 address setup."
+  },
+  {
+   "id": "http",
+   "name": "HTTP and TLS",
+   "state": "open",
+   "prs": [],
+   "note": "libnetapi, libnetservices and libnetservices2."
+  }
+ ],
+ "findings": [
+  {
+   "n": 1,
+   "group": "must",
+   "title": "DHCP renews too late, so the address is used after its lease ends",
+   "where": "DHCPClient.cpp:732-744",
+   "problem": "When the server sends no renewal times, the ones worked out for the first lease are kept and the request time is added to them again at every renewal. With a one-hour lease the third renewal comes after the lease has ended, and the gap keeps growing. The server can then give the address to another machine.",
+   "status": "open",
+   "area": "serv"
+  },
+  {
+   "n": 2,
+   "group": "must",
+   "title": "close() drops unsent data after two minutes",
+   "where": "protocols/tcp/TCPEndpoint.cpp:648, :3632",
+   "problem": "Closing a socket starts a 120-second timer that frees the connection even if data is still queued. A client that reads slowly gets a cut-off download.",
+   "status": "open",
+   "area": "tcp"
+  },
+  {
+   "n": 3,
+   "group": "must",
+   "title": "One lost packet can stall an upload for good",
+   "where": "protocols/tcp/TCPEndpoint.cpp:3608",
+   "problem": "When the receiver has no room, TCP probes with an empty segment that the receiver doesn't have to answer. If the packet saying there is room again is lost, neither side sends anything more.",
+   "status": "open",
+   "area": "tcp"
+  },
+  {
+   "n": 4,
+   "group": "must",
+   "title": "A redirected download can come back empty and still report success",
+   "where": "libnetservices/HttpRequest.cpp:939",
+   "problem": "After a redirect, the old status code is still set while the new reply is being read. If the new status line arrives in two pieces, the body is thrown away and the request returns B_OK.",
+   "status": "open",
+   "area": "http"
+  },
+  {
+   "n": 5,
+   "group": "should",
+   "title": "A second connect() keeps the first one's route",
+   "where": "protocols/tcp/TCPEndpoint.cpp:707, :3204",
+   "problem": "After a refused connection, the socket keeps its route and its delete-on-close flag. A retry to another host can go out by the wrong interface, and unsent data is lost when the socket is closed. Close to PR #2358, which doesn't cover this part.",
+   "status": "open",
+   "area": "tcp"
+  },
+  {
+   "n": 6,
+   "group": "should",
+   "title": "recv() with MSG_WAITALL can return early",
+   "where": "protocols/tcp/TCPEndpoint.cpp:1070-1098",
+   "problem": "A pushed segment ends the wait, so a program that asks for 1000 bytes can get 400. If it asks for more than the receive buffer holds, both sides can wait for each other.",
+   "status": "open",
+   "area": "tcp"
+  },
+  {
+   "n": 7,
+   "group": "should",
+   "title": "SO_KEEPALIVE is accepted but does nothing",
+   "where": "stack/net_socket.cpp:1695",
+   "problem": "The option is stored and never read, so connections to machines that have gone away are never noticed while idle.",
+   "status": "open",
+   "area": "tcp"
+  },
+  {
+   "n": 8,
+   "group": "should",
+   "title": "Without a DHCP server there is no 169.254.x.x address",
+   "where": "AutoconfigPolicy.h:186, DHCPClient.cpp:1231",
+   "problem": "When looking for a server times out, the client moves on to another state instead of reporting the failure, so the link-local fallback isn't reached. Two computers on one cable get no IPv4 address.",
+   "status": "open",
+   "area": "serv"
+  },
+  {
+   "n": 9,
+   "group": "should",
+   "title": "The IPv6 duplicate address check stops after 0.2 seconds",
+   "where": "IPv6Dad.cpp:234",
+   "problem": "The one-second wait is cut into 200 ms slices, and the first quiet slice ends the whole check. A host that answers a little later is missed.",
+   "status": "open",
+   "area": "serv"
+  },
+  {
+   "n": 10,
+   "group": "should",
+   "title": "DHCPv6 takes \"no addresses\" as an offer",
+   "where": "DHCPv6Client.cpp:572-585",
+   "problem": "An answer without a usable address still counts as an offer, so the client asks for an address nobody offered. On networks that only give out DNS servers this way, they arrive minutes late.",
+   "status": "open",
+   "area": "serv"
+  },
+  {
+   "n": 11,
+   "group": "should",
+   "title": "https to an IP address always fails the certificate check",
+   "where": "libnetapi/SecureSocket.cpp:607",
+   "problem": "The address is compared with the certificate's DNS names only, never with its IP addresses, so a valid certificate is refused.",
+   "status": "open",
+   "area": "http"
+  },
+  {
+   "n": 12,
+   "group": "should",
+   "title": "The end of an https reply can get stuck",
+   "where": "libnetservices2/HttpSession.cpp:1054",
+   "problem": "The session waits for the socket, then does one 8 KB read. The rest of a larger TLS record stays inside OpenSSL, where waiting on the socket doesn't see it, until the server sends more or closes.",
+   "status": "open",
+   "area": "http"
+  },
+  {
+   "n": 13,
+   "group": "should",
+   "title": "A large UDP sendmsg() is split instead of refused",
+   "where": "stack/net_socket.cpp:1478",
+   "problem": "The size check runs before the later buffers of the message are counted. A message over the send buffer goes out as several datagrams instead of failing with EMSGSIZE.",
+   "status": "open",
+   "area": "stack"
+  },
+  {
+   "n": 14,
+   "group": "should",
+   "title": "Non-blocking reads on tunnel devices block",
+   "where": "devices/tunnel/tunnel.cpp:195",
+   "problem": "O_NONBLOCK is stored but not used when reading, so a VPN program that reads until there is nothing left stops there.",
+   "status": "open",
+   "area": "stack"
+  },
+  {
+   "n": 15,
+   "group": "nice",
+   "title": "750 lines that are never built",
+   "where": "stack/simple_net_buffer.cpp, .h",
+   "problem": "The file is commented out in the Jamfile. UserBuffer::PadToNext() has no callers either.",
+   "status": "open",
+   "area": "stack"
+  }
+ ],
+ "smaller": [
+  {
+   "title": "IP_ADD_SOURCE_MEMBERSHIP fails for a second source",
+   "status": "open",
+   "note": "protocols/ipv4/multicast.cpp:231 returns EADDRINUSE once the group exists."
+  }
+ ],
+ "pr_titles": {}
+}
