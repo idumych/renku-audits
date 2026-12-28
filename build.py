@@ -88,6 +88,8 @@ def build_kit(datafile, d):
     iv = d.get("interview")
     interview_html = (f'''<section class="interview"><p class="kicker">{e(iv["kicker"])}</p><h2>{e(iv["headline"])}</h2>
     <p class="standfirst">{e(iv["standfirst"])}</p>''' + "".join(f'<p class="q">{e(q)}</p><p class="a">{e(a)}</p>' for q, a in iv["qa"]) + f'<p class="byline">{e(iv["byline"])}</p></section>') if iv else ""
+    if d.get("notice"):
+        interview_html = f'<div class="card" style="margin-top:20px;border-left:6px solid var(--open)"><h3>{e(d["notice"][0])}</h3><p>{e(d["notice"][1])}</p></div>' + interview_html
     for k, v in {"nav": nav(d["page"]), "tab": e(d["tab"]), "title": e(d["title"]), "datafile": datafile, "extra": extra, "interview": interview_html, "summary": e(d["summary"]), "base": e(d["base"]), "updated": e(d["updated"]), "stats": stats_html,
                  "areas": areas_html, "filters": filters_html, "findings": "\n".join(out)}.items():
         page = page.replace("{" + k + "}", v)

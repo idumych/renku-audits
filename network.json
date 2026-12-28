@@ -6,7 +6,7 @@
  "title": "Network stack audit: findings",
  "updated": "2026-12-28",
  "base": "115aa03",
- "summary": "An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs; none has a fix yet. They were found by reading the code and have not been reproduced on a running system. Drivers, PPP, Bluetooth and the command-line tools were not read. As a rule, security problems go to the maintainers privately and are not listed on this page.",
+ "summary": "An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs; none has a fix yet. They were found by reading the code and have not been reproduced on a running system. Drivers, PPP, Bluetooth and the command-line tools were not read.",
  "areas": [
   {
    "id": "tcp",
@@ -181,5 +181,9 @@
    "note": "protocols/ipv4/multicast.cpp:231 returns EADDRINUSE once the group exists."
   }
  ],
- "pr_titles": {}
+ "pr_titles": {},
+ "notice": [
+  "This audit also found 34 security-related problems, some of them serious.",
+  "They aren't listed or counted here because they have no fix yet. Like the rest, they were found by reading the code and have not been reproduced. Details will go to the RenkuOS maintainers privately, and will be added here once fixes are out."
+ ]
 }
