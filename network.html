@@ -84,91 +84,99 @@
     <span class="tab">RenkuOS/Source · Network stack</span>
     <div class="bar">
       <h1>Network stack audit: findings</h1>
-      <p class="lead">An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs; none has a fix yet. They were found by reading the code and have not been reproduced on a running system. Drivers, PPP, Bluetooth and the command-line tools were not read.</p>
+      <p class="lead">An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs. They were found by reading the code. Fixes are written for all of them and are being tested now; no pull request is open yet. Drivers, PPP, Bluetooth and the command-line tools were not read.</p>
       <p class="meta">Audited <code>115aa03</code> on <a href="https://github.com/RenkuOS/Source">RenkuOS/Source</a> main · last updated 2026-12-28</p>
     </div>
   </header>
-  <div class="card" style="margin-top:20px;border-left:6px solid var(--open)"><h3>This audit also found 34 security-related problems, some of them serious.</h3><p>They aren&#x27;t listed or counted here because they have no fix yet. Like the rest, they were found by reading the code and have not been reproduced. Details will go to the RenkuOS maintainers privately, and will be added here once fixes are out.</p></div>
-  <div class="stats"><div class="stat"><b>16</b><span>findings in all</span></div><div class="stat"><b>0</b><span>fixed in a PR</span></div><div class="stat"><b>0</b><span>being fixed now</span></div><div class="stat"><b>0</b><span>pull requests</span></div></div>
+  <div class="card" style="margin-top:20px;border-left:6px solid var(--open)"><h3>This audit also found 34 security-related problems, some of them serious.</h3><p>They aren&#x27;t listed or counted here because they have no fix yet. They were found by reading the code and have not been reproduced. Details will go to the RenkuOS maintainers privately, and will be added here once fixes are out.</p></div>
+  <div class="stats"><div class="stat"><b>16</b><span>findings in all</span></div><div class="stat"><b>0</b><span>fixed in a PR</span></div><div class="stat"><b>16</b><span>being fixed now</span></div><div class="stat"><b>0</b><span>pull requests</span></div></div>
   <h2>Who is fixing what</h2>
   <div class="areas">
-        <div class="card"><h3>TCP <span class="pill s-open">Not fixed</span></h3><p>Connecting, closing, probing and waiting for data. Several open pull requests already touch this code.</p>
+        <div class="card"><h3>TCP <span class="pill s-working">In progress</span></h3><p>Connecting, closing, probing and waiting for data. Several open pull requests already touch this code.</p>
         <div class="prs"></div></div>
-        <div class="card"><h3>Sockets and devices <span class="pill s-open">Not fixed</span></h3><p>The code between programs and the protocols, and the tunnel device.</p>
+        <div class="card"><h3>Sockets and devices <span class="pill s-working">In progress</span></h3><p>The code between programs and the protocols, and the tunnel device.</p>
         <div class="prs"></div></div>
-        <div class="card"><h3>net_server <span class="pill s-open">Not fixed</span></h3><p>DHCP, DHCPv6 and IPv6 address setup.</p>
+        <div class="card"><h3>net_server <span class="pill s-working">In progress</span></h3><p>DHCP, DHCPv6 and IPv6 address setup.</p>
         <div class="prs"></div></div>
-        <div class="card"><h3>HTTP and TLS <span class="pill s-open">Not fixed</span></h3><p>libnetapi, libnetservices and libnetservices2.</p>
+        <div class="card"><h3>HTTP and TLS <span class="pill s-working">In progress</span></h3><p>libnetapi, libnetservices and libnetservices2.</p>
         <div class="prs"></div></div></div>
+  <h2>How the fixes are tested</h2>
+  <p class="lead">Each bug fix is tested on a running Renku OS x86_64 system in a virtual machine, once with the old code and once with the new. A fix counts as proven only when its test fails on the old code and passes on the new. Tests, audits and fixes are done by Claude agents; no person has reviewed the fixes yet.</p>
+  <h3>Results so far</h3>
+  <table><thead><tr><th>What was tested</th><th>Old code</th><th>New code</th></tr></thead><tbody><tr><td>UDP message larger than the send buffer</td><td>All 3000 bytes sent with a 2048-byte buffer</td><td>Refused, as it should be. A wider test of 41 cases also passes; 15 of them failed before</td></tr><tr><td>Multicast group with a second source</td><td>&quot;Address already in use&quot;</td><td>Joins, and packets from both sources arrive</td></tr><tr><td>Tunnel read with O_NONBLOCK</td><td>Blocks</td><td>Returns at once; a normal read still waits for a packet</td></tr><tr><td>Redirect whose answer arrives in two parts</td><td>Empty file, reported as success</td><td>The whole file arrives</td></tr><tr><td>HTTPS to an IP address</td><td>A valid certificate is refused</td><td>Accepted; a certificate for another address is still refused</td></tr><tr><td>The end of an HTTPS reply</td><td>Times out</td><td>16,000 of 16,000 bytes; a 50 MB download is also complete</td></tr></tbody></table>
+  <p class="meta">These ran on a build from earlier on December 28. The code has changed a little since then, so the main tests are repeated on the final build before any pull request is opened.</p>
+  <div class="areas"><div class="card"><h3>Old against new</h3><p>Both versions are built from clean files with the same tests. One early &quot;old&quot; build turned out to contain some new code, so its results were thrown away. The build script now stops if a TCP file was not compiled.</p></div><div class="card"><h3>Existing tests</h3><p>30 network test programs that were already there, and a few more that need arguments, ran on both versions to look for new breakage. The only difference was the reconnect test from pull request #2358, whose change the TCP fixes build on: it fails on the old code and passes on the new. A few cannot pass in this setup with either version.</p></div><div class="card"><h3>Independent review</h3><p>A separate agent read every fix before the final tests and found mistakes in several of them. For example, a second connection could keep a wrong source address. They were corrected.</p></div><div class="card"><h3>Audit until clean</h3><p>The fixes themselves are audited, corrected and audited again until a pass finds nothing that must or should be fixed. The first pass found four things to improve. The second found three, one of them serious: after a link failure, a working address could be replaced by 169.254.x.x. All but one are corrected; the missing tests are still being added. A third pass comes next.</p></div></div>
+  <h3>Not proven yet</h3>
+  <ul><li>The TCP fixes (reconnecting, closing, closed window, MSG_WAITALL, keepalive) and the DHCP and IPv6 fixes are still being tested. No results are claimed for them yet.</li><li>Real network cards, real arm64 hardware and arm64 builds have not been tested.</li><li>Keepalive waits two hours before its first probe, so it is tested with a special build that uses seconds.</li><li>The change that only removes unused code has no test of its own. It was checked by building, by searching for users and with the existing tests.</li></ul>
   <h2>Findings</h2>
-  <div class="filters" id="filters"><button aria-pressed="true" data-k="all">All</button><button aria-pressed="false" data-k="must">Must fix</button><button aria-pressed="false" data-k="should">Should fix</button><button aria-pressed="false" data-k="nice">Nice to have</button></div>
+  <div class="filters" id="filters"><button aria-pressed="true" data-k="all">All</button><button aria-pressed="false" data-k="working">In progress</button><button aria-pressed="false" data-k="must">Must fix</button><button aria-pressed="false" data-k="should">Should fix</button><button aria-pressed="false" data-k="nice">Nice to have</button></div>
   <div id="findings"><p class="grouplabel" data-group="must">Must fix</p>
-<div class="finding" data-status="open" data-group="must">
-          <div class="top"><span class="n">1</span><h3>DHCP renews too late, so the address is used after its lease ends</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">1</span><h3>DHCP renews too late, so the address is used after its lease ends</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>DHCPClient.cpp:732-744</code> · net_server</p>
           <p>When the server sends no renewal times, the ones worked out for the first lease are kept and the request time is added to them again at every renewal. With a one-hour lease the third renewal comes after the lease has ended, and the gap keeps growing. The server can then give the address to another machine.</p></div></div>
-<div class="finding" data-status="open" data-group="must">
-          <div class="top"><span class="n">2</span><h3>close() drops unsent data after two minutes</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">2</span><h3>close() drops unsent data after two minutes</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>protocols/tcp/TCPEndpoint.cpp:648, :3632</code> · TCP</p>
           <p>Closing a socket starts a 120-second timer that frees the connection even if data is still queued. A client that reads slowly gets a cut-off download.</p></div></div>
-<div class="finding" data-status="open" data-group="must">
-          <div class="top"><span class="n">3</span><h3>One lost packet can stall an upload for good</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">3</span><h3>One lost packet can stall an upload for good</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>protocols/tcp/TCPEndpoint.cpp:3608</code> · TCP</p>
           <p>When the receiver has no room, TCP probes with an empty segment that the receiver doesn&#x27;t have to answer. If the packet saying there is room again is lost, neither side sends anything more.</p></div></div>
-<div class="finding" data-status="open" data-group="must">
-          <div class="top"><span class="n">4</span><h3>A redirected download can come back empty and still report success</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="must">
+          <div class="top"><span class="n">4</span><h3>A redirected download can come back empty and still report success</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>libnetservices/HttpRequest.cpp:939</code> · HTTP and TLS</p>
           <p>After a redirect, the old status code is still set while the new reply is being read. If the new status line arrives in two pieces, the body is thrown away and the request returns B_OK.</p></div></div>
 <p class="grouplabel" data-group="should">Should fix</p>
-<div class="finding" data-status="open" data-group="should">
-          <div class="top"><span class="n">5</span><h3>A second connect() keeps the first one&#x27;s route</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">5</span><h3>A second connect() keeps the first one&#x27;s route</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>protocols/tcp/TCPEndpoint.cpp:707, :3204</code> · TCP</p>
           <p>After a refused connection, the socket keeps its route and its delete-on-close flag. A retry to another host can go out by the wrong interface, and unsent data is lost when the socket is closed. Close to PR #2358, which doesn&#x27;t cover this part.</p></div></div>
-<div class="finding" data-status="open" data-group="should">
-          <div class="top"><span class="n">6</span><h3>recv() with MSG_WAITALL can return early</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">6</span><h3>recv() with MSG_WAITALL can return early</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>protocols/tcp/TCPEndpoint.cpp:1070-1098</code> · TCP</p>
           <p>A pushed segment ends the wait, so a program that asks for 1000 bytes can get 400. If it asks for more than the receive buffer holds, both sides can wait for each other.</p></div></div>
-<div class="finding" data-status="open" data-group="should">
-          <div class="top"><span class="n">7</span><h3>SO_KEEPALIVE is accepted but does nothing</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">7</span><h3>SO_KEEPALIVE is accepted but does nothing</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>stack/net_socket.cpp:1695</code> · TCP</p>
           <p>The option is stored and never read, so connections to machines that have gone away are never noticed while idle.</p></div></div>
-<div class="finding" data-status="open" data-group="should">
-          <div class="top"><span class="n">8</span><h3>Without a DHCP server there is no 169.254.x.x address</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">8</span><h3>Without a DHCP server there is no 169.254.x.x address</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>AutoconfigPolicy.h:186, DHCPClient.cpp:1231</code> · net_server</p>
           <p>When looking for a server times out, the client moves on to another state instead of reporting the failure, so the link-local fallback isn&#x27;t reached. Two computers on one cable get no IPv4 address.</p></div></div>
-<div class="finding" data-status="open" data-group="should">
-          <div class="top"><span class="n">9</span><h3>The IPv6 duplicate address check stops after 0.2 seconds</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">9</span><h3>The IPv6 duplicate address check stops after 0.2 seconds</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>IPv6Dad.cpp:234</code> · net_server</p>
           <p>The one-second wait is cut into 200 ms slices, and the first quiet slice ends the whole check. A host that answers a little later is missed.</p></div></div>
-<div class="finding" data-status="open" data-group="should">
-          <div class="top"><span class="n">10</span><h3>DHCPv6 takes &quot;no addresses&quot; as an offer</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">10</span><h3>DHCPv6 takes &quot;no addresses&quot; as an offer</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>DHCPv6Client.cpp:572-585</code> · net_server</p>
           <p>An answer without a usable address still counts as an offer, so the client asks for an address nobody offered. On networks that only give out DNS servers this way, they arrive minutes late.</p></div></div>
-<div class="finding" data-status="open" data-group="should">
-          <div class="top"><span class="n">11</span><h3>https to an IP address always fails the certificate check</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">11</span><h3>https to an IP address always fails the certificate check</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>libnetapi/SecureSocket.cpp:607</code> · HTTP and TLS</p>
           <p>The address is compared with the certificate&#x27;s DNS names only, never with its IP addresses, so a valid certificate is refused.</p></div></div>
-<div class="finding" data-status="open" data-group="should">
-          <div class="top"><span class="n">12</span><h3>The end of an https reply can get stuck</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">12</span><h3>The end of an https reply can get stuck</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>libnetservices2/HttpSession.cpp:1054</code> · HTTP and TLS</p>
           <p>The session waits for the socket, then does one 8 KB read. The rest of a larger TLS record stays inside OpenSSL, where waiting on the socket doesn&#x27;t see it, until the server sends more or closes.</p></div></div>
-<div class="finding" data-status="open" data-group="should">
-          <div class="top"><span class="n">13</span><h3>A large UDP sendmsg() is split instead of refused</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">13</span><h3>A large UDP sendmsg() is split instead of refused</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>stack/net_socket.cpp:1478</code> · Sockets and devices</p>
           <p>The size check runs before the later buffers of the message are counted. A message over the send buffer goes out as several datagrams instead of failing with EMSGSIZE.</p></div></div>
-<div class="finding" data-status="open" data-group="should">
-          <div class="top"><span class="n">14</span><h3>Non-blocking reads on tunnel devices block</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="should">
+          <div class="top"><span class="n">14</span><h3>Non-blocking reads on tunnel devices block</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>devices/tunnel/tunnel.cpp:195</code> · Sockets and devices</p>
           <p>O_NONBLOCK is stored but not used when reading, so a VPN program that reads until there is nothing left stops there.</p></div></div>
 <p class="grouplabel" data-group="nice">Nice to have</p>
-<div class="finding" data-status="open" data-group="nice">
-          <div class="top"><span class="n">15</span><h3>750 lines that are never built</h3><span class="pill s-open">Not fixed</span></div>
+<div class="finding" data-status="working" data-group="nice">
+          <div class="top"><span class="n">15</span><h3>750 lines that are never built</h3><span class="pill s-working">In progress</span></div>
           <div class="body"><p class="where"><code>stack/simple_net_buffer.cpp, .h</code> · Sockets and devices</p>
           <p>The file is commented out in the Jamfile. UserBuffer::PadToNext() has no callers either.</p></div></div></div>
   <h2>Smaller findings</h2>
       <table>
         <thead><tr><th>Finding</th><th>Status</th><th>Notes</th></tr></thead>
-        <tbody><tr><td>IP_ADD_SOURCE_MEMBERSHIP fails for a second source</td><td><span class="pill s-open">Not fixed</span> </td><td>protocols/ipv4/multicast.cpp:231 returns EADDRINUSE once the group exists.</td></tr></tbody>
+        <tbody><tr><td>IP_ADD_SOURCE_MEMBERSHIP fails for a second source</td><td><span class="pill s-working">In progress</span> </td><td>protocols/ipv4/multicast.cpp:231 returns EADDRINUSE once the group exists.</td></tr></tbody>
       </table>
     
   <footer>

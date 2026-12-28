@@ -84,6 +84,16 @@ def build_kit(datafile, d):
         extra += f'  <h2>Second audit: the fixed tree</h2>\n  <p class="lead">{e(d.get("audit2_note", ""))}</p>\n  <div id="audit2">{chr(10).join(a2)}</div>\n'
     if rv:
         extra += f'  <h2>Review before sending</h2>\n  <p class="lead">{e(d.get("review_note", ""))}</p>\n  <div id="review">{chr(10).join(rv)}</div>\n'
+    t = d.get("testing")
+    testing = (f'''<h2>How the fixes are tested</h2>
+  <p class="lead">{e(t["lead"])}</p>
+  <h3>{e(t["table_title"])}</h3>
+  <table><thead><tr><th>What was tested</th><th>Old code</th><th>New code</th></tr></thead><tbody>'''
+        + "".join("<tr>" + "".join(f"<td>{e(c)}</td>" for c in r) + "</tr>" for r in t["rows"])
+        + f'''</tbody></table>
+  <p class="meta">{e(t["rows_note"])}</p>
+  <div class="areas">''' + "".join(f'<div class="card"><h3>{e(h)}</h3><p>{e(x)}</p></div>' for h, x in t["steps"])
+        + "</div>\n  <h3>Not proven yet</h3>\n  <ul>" + "".join(f"<li>{e(x)}</li>" for x in t["open"]) + "</ul>") if t else ""
     page = T
     iv = d.get("interview")
     interview_html = (f'''<section class="interview"><p class="kicker">{e(iv["kicker"])}</p><h2>{e(iv["headline"])}</h2>
@@ -91,7 +101,7 @@ def build_kit(datafile, d):
     if d.get("notice"):
         interview_html = f'<div class="card" style="margin-top:20px;border-left:6px solid var(--open)"><h3>{e(d["notice"][0])}</h3><p>{e(d["notice"][1])}</p></div>' + interview_html
     for k, v in {"nav": nav(d["page"]), "tab": e(d["tab"]), "title": e(d["title"]), "datafile": datafile, "extra": extra, "interview": interview_html, "summary": e(d["summary"]), "base": e(d["base"]), "updated": e(d["updated"]), "stats": stats_html,
-                 "areas": areas_html, "filters": filters_html, "findings": "\n".join(out)}.items():
+                 "areas": areas_html, "testing": testing, "filters": filters_html, "findings": "\n".join(out)}.items():
         page = page.replace("{" + k + "}", v)
     (here / d["page"]).write_text(page)
     print("wrote", d["page"])

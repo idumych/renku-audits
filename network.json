@@ -6,33 +6,33 @@
  "title": "Network stack audit: findings",
  "updated": "2026-12-28",
  "base": "115aa03",
- "summary": "An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs; none has a fix yet. They were found by reading the code and have not been reproduced on a running system. Drivers, PPP, Bluetooth and the command-line tools were not read.",
+ "summary": "An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs. They were found by reading the code. Fixes are written for all of them and are being tested now; no pull request is open yet. Drivers, PPP, Bluetooth and the command-line tools were not read.",
  "areas": [
   {
    "id": "tcp",
    "name": "TCP",
-   "state": "open",
+   "state": "working",
    "prs": [],
    "note": "Connecting, closing, probing and waiting for data. Several open pull requests already touch this code."
   },
   {
    "id": "stack",
    "name": "Sockets and devices",
-   "state": "open",
+   "state": "working",
    "prs": [],
    "note": "The code between programs and the protocols, and the tunnel device."
   },
   {
    "id": "serv",
    "name": "net_server",
-   "state": "open",
+   "state": "working",
    "prs": [],
    "note": "DHCP, DHCPv6 and IPv6 address setup."
   },
   {
    "id": "http",
    "name": "HTTP and TLS",
-   "state": "open",
+   "state": "working",
    "prs": [],
    "note": "libnetapi, libnetservices and libnetservices2."
   }
@@ -44,7 +44,7 @@
    "title": "DHCP renews too late, so the address is used after its lease ends",
    "where": "DHCPClient.cpp:732-744",
    "problem": "When the server sends no renewal times, the ones worked out for the first lease are kept and the request time is added to them again at every renewal. With a one-hour lease the third renewal comes after the lease has ended, and the gap keeps growing. The server can then give the address to another machine.",
-   "status": "open",
+   "status": "working",
    "area": "serv"
   },
   {
@@ -53,7 +53,7 @@
    "title": "close() drops unsent data after two minutes",
    "where": "protocols/tcp/TCPEndpoint.cpp:648, :3632",
    "problem": "Closing a socket starts a 120-second timer that frees the connection even if data is still queued. A client that reads slowly gets a cut-off download.",
-   "status": "open",
+   "status": "working",
    "area": "tcp"
   },
   {
@@ -62,7 +62,7 @@
    "title": "One lost packet can stall an upload for good",
    "where": "protocols/tcp/TCPEndpoint.cpp:3608",
    "problem": "When the receiver has no room, TCP probes with an empty segment that the receiver doesn't have to answer. If the packet saying there is room again is lost, neither side sends anything more.",
-   "status": "open",
+   "status": "working",
    "area": "tcp"
   },
   {
@@ -71,7 +71,7 @@
    "title": "A redirected download can come back empty and still report success",
    "where": "libnetservices/HttpRequest.cpp:939",
    "problem": "After a redirect, the old status code is still set while the new reply is being read. If the new status line arrives in two pieces, the body is thrown away and the request returns B_OK.",
-   "status": "open",
+   "status": "working",
    "area": "http"
   },
   {
@@ -80,7 +80,7 @@
    "title": "A second connect() keeps the first one's route",
    "where": "protocols/tcp/TCPEndpoint.cpp:707, :3204",
    "problem": "After a refused connection, the socket keeps its route and its delete-on-close flag. A retry to another host can go out by the wrong interface, and unsent data is lost when the socket is closed. Close to PR #2358, which doesn't cover this part.",
-   "status": "open",
+   "status": "working",
    "area": "tcp"
   },
   {
@@ -89,7 +89,7 @@
    "title": "recv() with MSG_WAITALL can return early",
    "where": "protocols/tcp/TCPEndpoint.cpp:1070-1098",
    "problem": "A pushed segment ends the wait, so a program that asks for 1000 bytes can get 400. If it asks for more than the receive buffer holds, both sides can wait for each other.",
-   "status": "open",
+   "status": "working",
    "area": "tcp"
   },
   {
@@ -98,7 +98,7 @@
    "title": "SO_KEEPALIVE is accepted but does nothing",
    "where": "stack/net_socket.cpp:1695",
    "problem": "The option is stored and never read, so connections to machines that have gone away are never noticed while idle.",
-   "status": "open",
+   "status": "working",
    "area": "tcp"
   },
   {
@@ -107,7 +107,7 @@
    "title": "Without a DHCP server there is no 169.254.x.x address",
    "where": "AutoconfigPolicy.h:186, DHCPClient.cpp:1231",
    "problem": "When looking for a server times out, the client moves on to another state instead of reporting the failure, so the link-local fallback isn't reached. Two computers on one cable get no IPv4 address.",
-   "status": "open",
+   "status": "working",
    "area": "serv"
   },
   {
@@ -116,7 +116,7 @@
    "title": "The IPv6 duplicate address check stops after 0.2 seconds",
    "where": "IPv6Dad.cpp:234",
    "problem": "The one-second wait is cut into 200 ms slices, and the first quiet slice ends the whole check. A host that answers a little later is missed.",
-   "status": "open",
+   "status": "working",
    "area": "serv"
   },
   {
@@ -125,7 +125,7 @@
    "title": "DHCPv6 takes \"no addresses\" as an offer",
    "where": "DHCPv6Client.cpp:572-585",
    "problem": "An answer without a usable address still counts as an offer, so the client asks for an address nobody offered. On networks that only give out DNS servers this way, they arrive minutes late.",
-   "status": "open",
+   "status": "working",
    "area": "serv"
   },
   {
@@ -134,7 +134,7 @@
    "title": "https to an IP address always fails the certificate check",
    "where": "libnetapi/SecureSocket.cpp:607",
    "problem": "The address is compared with the certificate's DNS names only, never with its IP addresses, so a valid certificate is refused.",
-   "status": "open",
+   "status": "working",
    "area": "http"
   },
   {
@@ -143,7 +143,7 @@
    "title": "The end of an https reply can get stuck",
    "where": "libnetservices2/HttpSession.cpp:1054",
    "problem": "The session waits for the socket, then does one 8 KB read. The rest of a larger TLS record stays inside OpenSSL, where waiting on the socket doesn't see it, until the server sends more or closes.",
-   "status": "open",
+   "status": "working",
    "area": "http"
   },
   {
@@ -152,7 +152,7 @@
    "title": "A large UDP sendmsg() is split instead of refused",
    "where": "stack/net_socket.cpp:1478",
    "problem": "The size check runs before the later buffers of the message are counted. A message over the send buffer goes out as several datagrams instead of failing with EMSGSIZE.",
-   "status": "open",
+   "status": "working",
    "area": "stack"
   },
   {
@@ -161,7 +161,7 @@
    "title": "Non-blocking reads on tunnel devices block",
    "where": "devices/tunnel/tunnel.cpp:195",
    "problem": "O_NONBLOCK is stored but not used when reading, so a VPN program that reads until there is nothing left stops there.",
-   "status": "open",
+   "status": "working",
    "area": "stack"
   },
   {
@@ -170,20 +170,81 @@
    "title": "750 lines that are never built",
    "where": "stack/simple_net_buffer.cpp, .h",
    "problem": "The file is commented out in the Jamfile. UserBuffer::PadToNext() has no callers either.",
-   "status": "open",
+   "status": "working",
    "area": "stack"
   }
  ],
  "smaller": [
   {
    "title": "IP_ADD_SOURCE_MEMBERSHIP fails for a second source",
-   "status": "open",
+   "status": "working",
    "note": "protocols/ipv4/multicast.cpp:231 returns EADDRINUSE once the group exists."
   }
  ],
  "pr_titles": {},
  "notice": [
   "This audit also found 34 security-related problems, some of them serious.",
-  "They aren't listed or counted here because they have no fix yet. Like the rest, they were found by reading the code and have not been reproduced. Details will go to the RenkuOS maintainers privately, and will be added here once fixes are out."
- ]
+  "They aren't listed or counted here because they have no fix yet. They were found by reading the code and have not been reproduced. Details will go to the RenkuOS maintainers privately, and will be added here once fixes are out."
+ ],
+ "testing": {
+  "lead": "Each bug fix is tested on a running Renku OS x86_64 system in a virtual machine, once with the old code and once with the new. A fix counts as proven only when its test fails on the old code and passes on the new. Tests, audits and fixes are done by Claude agents; no person has reviewed the fixes yet.",
+  "table_title": "Results so far",
+  "rows": [
+   [
+    "UDP message larger than the send buffer",
+    "All 3000 bytes sent with a 2048-byte buffer",
+    "Refused, as it should be. A wider test of 41 cases also passes; 15 of them failed before"
+   ],
+   [
+    "Multicast group with a second source",
+    "\"Address already in use\"",
+    "Joins, and packets from both sources arrive"
+   ],
+   [
+    "Tunnel read with O_NONBLOCK",
+    "Blocks",
+    "Returns at once; a normal read still waits for a packet"
+   ],
+   [
+    "Redirect whose answer arrives in two parts",
+    "Empty file, reported as success",
+    "The whole file arrives"
+   ],
+   [
+    "HTTPS to an IP address",
+    "A valid certificate is refused",
+    "Accepted; a certificate for another address is still refused"
+   ],
+   [
+    "The end of an HTTPS reply",
+    "Times out",
+    "16,000 of 16,000 bytes; a 50 MB download is also complete"
+   ]
+  ],
+  "rows_note": "These ran on a build from earlier on December 28. The code has changed a little since then, so the main tests are repeated on the final build before any pull request is opened.",
+  "steps": [
+   [
+    "Old against new",
+    "Both versions are built from clean files with the same tests. One early \"old\" build turned out to contain some new code, so its results were thrown away. The build script now stops if a TCP file was not compiled."
+   ],
+   [
+    "Existing tests",
+    "30 network test programs that were already there, and a few more that need arguments, ran on both versions to look for new breakage. The only difference was the reconnect test from pull request #2358, whose change the TCP fixes build on: it fails on the old code and passes on the new. A few cannot pass in this setup with either version."
+   ],
+   [
+    "Independent review",
+    "A separate agent read every fix before the final tests and found mistakes in several of them. For example, a second connection could keep a wrong source address. They were corrected."
+   ],
+   [
+    "Audit until clean",
+    "The fixes themselves are audited, corrected and audited again until a pass finds nothing that must or should be fixed. The first pass found four things to improve. The second found three, one of them serious: after a link failure, a working address could be replaced by 169.254.x.x. All but one are corrected; the missing tests are still being added. A third pass comes next."
+   ]
+  ],
+  "open": [
+   "The TCP fixes (reconnecting, closing, closed window, MSG_WAITALL, keepalive) and the DHCP and IPv6 fixes are still being tested. No results are claimed for them yet.",
+   "Real network cards, real arm64 hardware and arm64 builds have not been tested.",
+   "Keepalive waits two hours before its first probe, so it is tested with a special build that uses seconds.",
+   "The change that only removes unused code has no test of its own. It was checked by building, by searching for users and with the existing tests."
+  ]
+ }
 }
