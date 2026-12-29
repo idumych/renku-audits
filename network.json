@@ -6,7 +6,7 @@
  "title": "Network stack audit: findings",
  "updated": "2026-12-28",
  "base": "115aa03",
- "summary": "An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs. They were found by reading the code. Fixes are written for all of them and are being tested now; no pull request is open yet. Drivers, PPP, Bluetooth and the command-line tools were not read.",
+ "summary": "An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs. They were found by reading the code. Fixes for all of them are written and tested. Nine are open as draft pull requests; the other seven will follow. Drivers, PPP, Bluetooth and the command-line tools were not read.",
  "areas": [
   {
    "id": "tcp",
@@ -19,21 +19,33 @@
    "id": "stack",
    "name": "Sockets and devices",
    "state": "working",
-   "prs": [],
+   "prs": [
+    2389,
+    2390,
+    2391,
+    2392
+   ],
    "note": "The code between programs and the protocols, and the tunnel device."
   },
   {
    "id": "serv",
    "name": "net_server",
    "state": "working",
-   "prs": [],
+   "prs": [
+    2384,
+    2385,
+    2386
+   ],
    "note": "DHCP, DHCPv6 and IPv6 address setup."
   },
   {
    "id": "http",
    "name": "HTTP and TLS",
    "state": "working",
-   "prs": [],
+   "prs": [
+    2387,
+    2388
+   ],
    "note": "libnetapi, libnetservices and libnetservices2."
   }
  ],
@@ -44,8 +56,9 @@
    "title": "DHCP renews too late, so the address is used after its lease ends",
    "where": "DHCPClient.cpp:732-744",
    "problem": "When the server sends no renewal times, the ones worked out for the first lease are kept and the request time is added to them again at every renewal. With a one-hour lease the third renewal comes after the lease has ended, and the gap keeps growing. The server can then give the address to another machine.",
-   "status": "working",
-   "area": "serv"
+   "status": "fixed",
+   "area": "serv",
+   "pr": 2384
   },
   {
    "n": 2,
@@ -71,8 +84,9 @@
    "title": "A redirected download can come back empty and still report success",
    "where": "libnetservices/HttpRequest.cpp:939",
    "problem": "After a redirect, the old status code is still set while the new reply is being read. If the new status line arrives in two pieces, the body is thrown away and the request returns B_OK.",
-   "status": "working",
-   "area": "http"
+   "status": "fixed",
+   "area": "http",
+   "pr": 2387
   },
   {
    "n": 5,
@@ -116,8 +130,9 @@
    "title": "The IPv6 duplicate address check stops after 0.2 seconds",
    "where": "IPv6Dad.cpp:234",
    "problem": "The one-second wait is cut into 200 ms slices, and the first quiet slice ends the whole check. A host that answers a little later is missed.",
-   "status": "working",
-   "area": "serv"
+   "status": "fixed",
+   "area": "serv",
+   "pr": 2385
   },
   {
    "n": 10,
@@ -125,8 +140,9 @@
    "title": "DHCPv6 takes \"no addresses\" as an offer",
    "where": "DHCPv6Client.cpp:572-585",
    "problem": "An answer without a usable address still counts as an offer, so the client asks for an address nobody offered. On networks that only give out DNS servers this way, they arrive minutes late.",
-   "status": "working",
-   "area": "serv"
+   "status": "fixed",
+   "area": "serv",
+   "pr": 2386
   },
   {
    "n": 11,
@@ -134,8 +150,9 @@
    "title": "https to an IP address always fails the certificate check",
    "where": "libnetapi/SecureSocket.cpp:607",
    "problem": "The address is compared with the certificate's DNS names only, never with its IP addresses, so a valid certificate is refused.",
-   "status": "working",
-   "area": "http"
+   "status": "fixed",
+   "area": "http",
+   "pr": 2388
   },
   {
    "n": 12,
@@ -152,8 +169,9 @@
    "title": "A large UDP sendmsg() is split instead of refused",
    "where": "stack/net_socket.cpp:1478",
    "problem": "The size check runs before the later buffers of the message are counted. A message over the send buffer goes out as several datagrams instead of failing with EMSGSIZE.",
-   "status": "working",
-   "area": "stack"
+   "status": "fixed",
+   "area": "stack",
+   "pr": 2389
   },
   {
    "n": 14,
@@ -161,8 +179,9 @@
    "title": "Non-blocking reads on tunnel devices block",
    "where": "devices/tunnel/tunnel.cpp:195",
    "problem": "O_NONBLOCK is stored but not used when reading, so a VPN program that reads until there is nothing left stops there.",
-   "status": "working",
-   "area": "stack"
+   "status": "fixed",
+   "area": "stack",
+   "pr": 2390
   },
   {
    "n": 15,
@@ -170,25 +189,37 @@
    "title": "750 lines that are never built",
    "where": "stack/simple_net_buffer.cpp, .h",
    "problem": "The file is commented out in the Jamfile. UserBuffer::PadToNext() has no callers either.",
-   "status": "working",
-   "area": "stack"
+   "status": "fixed",
+   "area": "stack",
+   "pr": 2392
   }
  ],
  "smaller": [
   {
    "title": "IP_ADD_SOURCE_MEMBERSHIP fails for a second source",
-   "status": "working",
-   "note": "protocols/ipv4/multicast.cpp:231 returns EADDRINUSE once the group exists."
+   "status": "fixed",
+   "note": "protocols/ipv4/multicast.cpp:231 returns EADDRINUSE once the group exists.",
+   "pr": 2391
   }
  ],
- "pr_titles": {},
+ "pr_titles": {
+  "2384": "net_server: compute the DHCP renewal times anew for each lease",
+  "2385": "net_server: wait the full time for duplicate IPv6 addresses",
+  "2386": "net_server: ignore DHCPv6 offers without an address",
+  "2387": "libnetservices: forget a redirect's status before the next request",
+  "2388": "libbnetapi: check the certificate of an IP address against its addresses",
+  "2389": "network stack: compare the whole datagram with the send buffer",
+  "2390": "tunnel: don't block in read() when O_NONBLOCK is set",
+  "2391": "ipv4: let a socket join a multicast group for more than one source",
+  "2392": "network stack: remove code that nothing uses"
+ },
  "notice": [
   "This audit has also found 38 security-related problems, some of them serious.",
   "They aren't listed or counted here because they have no fix yet. Most were found by reading the code, a few more while testing the fixes; two have been reproduced. Details will go to the RenkuOS maintainers privately, and will be added here once fixes are out."
  ],
  "testing": {
   "lead": "Each bug fix is tested on a running Renku OS x86_64 system in a virtual machine, once with the old code and once with the new. A fix counts as proven only when its test fails on the old code and passes on the new. Tests, audits and fixes are done by Claude agents; no person has reviewed the fixes yet.",
-  "table_title": "Results so far, old code against new",
+  "table_title": "Results, old code against new",
   "rows": [
    [
     "DHCP renewal with a 60-second lease",
@@ -264,9 +295,14 @@
     "The end of an HTTPS reply",
     "Times out",
     "16,000 of 16,000 bytes; a 50 MB download is also complete"
+   ],
+   [
+    "Sending to a program that has closed or shut down its connection",
+    "Fails after about 1 second",
+    "The same. Earlier versions of our fix made this take two minutes"
    ]
   ],
-  "rows_note": "All of this ran on December 28. The TCP code was corrected once more after most of the TCP results above. Five of its tests have passed again on the corrected code. The slow reader and keepalive tests, and a wider set with real programs on both ends, are running now.",
+  "rows_note": "All of this ran on December 28, with all fixes in one build. The TCP code was corrected twice more after most of the TCP results above. The TCP tests, including the slow reader, passed again on the final code. Keepalive and the wider set with real programs on both ends ran on the version before; its cases for the last correction ran again on the final one.",
   "steps": [
    [
     "Old against new",
@@ -282,16 +318,17 @@
    ],
    [
     "Audit until clean",
-    "The fixes themselves are audited, corrected and audited again until a pass finds nothing that must or should be fixed. There have been seven passes so far, each but the first by an agent that hadn't seen the code before. Two found a serious mistake, both in the 169.254.x.x fix. The seventh found that this fix made the system start jobs that wait for the network too early. That is corrected and being tested."
+    "The fixes themselves are audited, corrected and audited again until a pass finds nothing that must or should be fixed in the code. That took eight passes. Two found a serious mistake, both in the 169.254.x.x fix. The seventh found that this fix made the system start jobs that wait for the network too early. The eighth covered the last changes and found no bug in the fixes, only wording and one test to correct."
    ],
    [
     "What the audits missed",
-    "Six passes read the closed-window fix and none saw that it made something worse: sending to a program that had already closed took 123 seconds to fail instead of 1. Our tests missed it too, because the test itself played the other side. A test with two real connections found it. It is back to 1 second, and the last pass looked at both ends of a connection."
+    "Six passes read the closed-window fix and none saw that it made something worse: sending to a program that had already closed took 123 seconds to fail instead of 1. Our tests missed it too, because the test itself played the other side. A test with two real connections found it. A wider test then found the same delay for a program that shuts its connection down without closing it. Both are back to about 1 second and have a test."
    ]
   ],
   "open": [
-   "The final TCP run and the test of the correction for jobs that wait for the network are not finished.",
-   "The 169.254.x.x fix has needed the most corrections. If another problem turns up, it will be left out of this round.",
+   "The pull requests were tested together in one build. Each was also built by itself, but not run by itself.",
+   "The seven other fixes are not sent yet: six TCP and HTTPS fixes build on pull requests that have to be merged first, and the 169.254.x.x fix goes last because it needed the most corrections.",
+   "The correction for jobs that wait for the network was tested in a small program with the same code, not in the rebuilt launch_daemon.",
    "Real Wi-Fi, real network cards, 32-bit and arm64 have not been tested.",
    "Keepalive waits two hours before its first probe, so it is tested with a special build that uses seconds.",
    "The change that only removes unused code has no test of its own. It was checked by building, by searching for users and with the existing tests."
