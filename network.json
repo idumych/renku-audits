@@ -183,13 +183,58 @@
  ],
  "pr_titles": {},
  "notice": [
-  "This audit also found 34 security-related problems, some of them serious.",
-  "They aren't listed or counted here because they have no fix yet. They were found by reading the code and have not been reproduced. Details will go to the RenkuOS maintainers privately, and will be added here once fixes are out."
+  "This audit has also found 38 security-related problems, some of them serious.",
+  "They aren't listed or counted here because they have no fix yet. Most were found by reading the code, a few more while testing the fixes; two have been reproduced. Details will go to the RenkuOS maintainers privately, and will be added here once fixes are out."
  ],
  "testing": {
   "lead": "Each bug fix is tested on a running Renku OS x86_64 system in a virtual machine, once with the old code and once with the new. A fix counts as proven only when its test fails on the old code and passes on the new. Tests, audits and fixes are done by Claude agents; no person has reviewed the fixes yet.",
-  "table_title": "Results so far",
+  "table_title": "Results so far, old code against new",
   "rows": [
+   [
+    "DHCP renewal with a 60-second lease",
+    "Renewals drift apart and pass the end of the lease",
+    "Every 30 seconds, 12 times in a row"
+   ],
+   [
+    "No DHCP server",
+    "No address after 7 minutes",
+    "169.254.x.x after about 77 seconds; replaced when a server answers"
+   ],
+   [
+    "Another host answers late that it has our IPv6 address",
+    "Missed",
+    "Noticed after 0.5 and 0.95 seconds. One of about 80 checks missed it, probably because of the emulated network card"
+   ],
+   [
+    "DHCPv6 server without addresses",
+    "Asks 6 times for an address nobody offered",
+    "Goes on to ask for the DNS servers, or takes a second server's address"
+   ],
+   [
+    "Connecting again after a failed connect()",
+    "\"No route to host\", then a kernel panic",
+    "Connects. This builds on pull request #2358 by pm-rxtech"
+   ],
+   [
+    "Slow reader after close()",
+    "242,688 of 400,000 bytes",
+    "All 400,000 bytes, after 200 seconds"
+   ],
+   [
+    "Lost \"there is room again\" packet",
+    "17,080 bytes still missing after 20 seconds",
+    "Everything arrives within about 2 seconds"
+   ],
+   [
+    "recv() with MSG_WAITALL",
+    "500 of 5,000 bytes",
+    "All of it, and 10 of 10 larger transfers without a stall"
+   ],
+   [
+    "Keepalive, in a build with short times",
+    "Never probes",
+    "9 probes, then the connection ends with a timeout"
+   ],
    [
     "UDP message larger than the send buffer",
     "All 3000 bytes sent with a 2048-byte buffer",
@@ -221,7 +266,7 @@
     "16,000 of 16,000 bytes; a 50 MB download is also complete"
    ]
   ],
-  "rows_note": "These ran on a build from earlier on December 28. The code has changed a little since then, so the main tests are repeated on the final build before any pull request is opened.",
+  "rows_note": "All of this ran on December 28. The TCP code was corrected once more after most of the TCP results above. Five of its tests have passed again on the corrected code. The slow reader and keepalive tests, and a wider set with real programs on both ends, are running now.",
   "steps": [
    [
     "Old against new",
@@ -229,20 +274,25 @@
    ],
    [
     "Existing tests",
-    "30 network test programs that were already there, and a few more that need arguments, ran on both versions to look for new breakage. The only difference was the reconnect test from pull request #2358, whose change the TCP fixes build on: it fails on the old code and passes on the new. A few cannot pass in this setup with either version."
+    "34 network test programs that were already there ran on both versions to look for new breakage. The only real difference was the reconnect test from pull request #2358, which fails on the old code. A few cannot pass in this setup with either version."
    ],
    [
     "Independent review",
-    "A separate agent read every fix before the final tests and found mistakes in several of them. For example, a second connection could keep a wrong source address. They were corrected."
+    "A separate agent read every fix before the main tests and found mistakes in several of them. For example, a second connection could keep a wrong source address. They were corrected."
    ],
    [
     "Audit until clean",
-    "The fixes themselves are audited, corrected and audited again until a pass finds nothing that must or should be fixed. The first pass found four things to improve. The second found three, one of them serious: after a link failure, a working address could be replaced by 169.254.x.x. All but one are corrected; the missing tests are still being added. A third pass comes next."
+    "The fixes themselves are audited, corrected and audited again until a pass finds nothing that must or should be fixed. There have been seven passes so far, each but the first by an agent that hadn't seen the code before. Two found a serious mistake, both in the 169.254.x.x fix. The seventh found that this fix made the system start jobs that wait for the network too early. That is corrected and being tested."
+   ],
+   [
+    "What the audits missed",
+    "Six passes read the closed-window fix and none saw that it made something worse: sending to a program that had already closed took 123 seconds to fail instead of 1. Our tests missed it too, because the test itself played the other side. A test with two real connections found it. It is back to 1 second, and the last pass looked at both ends of a connection."
    ]
   ],
   "open": [
-   "The TCP fixes (reconnecting, closing, closed window, MSG_WAITALL, keepalive) and the DHCP and IPv6 fixes are still being tested. No results are claimed for them yet.",
-   "Real network cards, real arm64 hardware and arm64 builds have not been tested.",
+   "The final TCP run and the test of the correction for jobs that wait for the network are not finished.",
+   "The 169.254.x.x fix has needed the most corrections. If another problem turns up, it will be left out of this round.",
+   "Real Wi-Fi, real network cards, 32-bit and arm64 have not been tested.",
    "Keepalive waits two hours before its first probe, so it is tested with a special build that uses seconds.",
    "The change that only removes unused code has no test of its own. It was checked by building, by searching for users and with the existing tests."
   ]
