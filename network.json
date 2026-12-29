@@ -215,7 +215,7 @@
  },
  "notice": [
   "This audit has also found 40 security-related problems, some of them serious.",
-  "They aren't listed or counted here because they have no fix yet. Most were found by reading the code, a few more while testing and reviewing the fixes; two have been reproduced. Details will go to the RenkuOS maintainers privately, and will be added here once fixes are out."
+  "They aren't listed or counted here because they have no fix yet. Most were found by reading the code, a few more while testing and reviewing the fixes; two have been reproduced. The details were sent to the RenkuOS maintainers privately on December 28, and will be added here once fixes are out."
  ],
  "testing": {
   "lead": "Each bug fix is tested on a running Renku OS x86_64 system in a virtual machine, once with the old code and once with the new. A fix counts as proven only when its test fails on the old code and passes on the new. Tests, audits and fixes are done by Claude agents; no person has reviewed the fixes yet.",
