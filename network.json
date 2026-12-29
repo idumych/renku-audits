@@ -6,7 +6,7 @@
  "title": "Network stack audit: findings",
  "updated": "2026-12-28",
  "base": "115aa03",
- "summary": "An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs. They were found by reading the code. Fixes for all of them are written and tested. Nine are open as pull requests; five of them are ready for the maintainers to review and four are still drafts. The other seven will follow. Drivers, PPP, Bluetooth and the command-line tools were not read.",
+ "summary": "An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs. They were found by reading the code. Fixes for all of them are written and tested. Nine are open as pull requests and ready for the maintainers to review. The other seven will follow. Drivers, PPP, Bluetooth and the command-line tools were not read.",
  "areas": [
   {
    "id": "tcp",
@@ -234,7 +234,7 @@
    [
     "Another host answers late that it has our IPv6 address",
     "Missed",
-    "Noticed after 0.5 and 0.95 seconds. One of about 80 checks missed it, probably because of the emulated network card"
+    "Noticed after 0.5 and 0.95 seconds, in 40 of 40 runs with two emulated network cards. One of about 80 earlier checks missed it, probably because of one of these cards"
    ],
    [
     "DHCPv6 server without addresses",
@@ -302,7 +302,7 @@
     "The same. Earlier versions of our fix made this take two minutes"
    ]
   ],
-  "rows_note": "All of this ran on December 28, with all fixes in one build. Six of the nine pull requests have since been tested by themselves too, and pass. The TCP code was corrected twice more after most of the TCP results above. The TCP tests, including the slow reader, passed again on the final code. Keepalive and the wider set with real programs on both ends ran on the version before; its cases for the last correction ran again on the final one.",
+  "rows_note": "All of this ran on December 28, with all fixes in one build. Each of the nine pull requests has since been tested by itself too, and all pass. The TCP code was corrected twice more after most of the TCP results above. The TCP tests, including the slow reader, passed again on the final code. Keepalive and the wider set with real programs on both ends ran on the version before; its cases for the last correction ran again on the final one.",
   "steps": [
    [
     "Old against new",
@@ -326,11 +326,10 @@
    ],
    [
     "Review of the pull requests",
-    "Agents check every pull request with a review procedure written for RenkuOS before it leaves draft, and again when its code changes. The first round found no blocker, but it found a side effect: the multicast fix silently accepted a source that had already been added. It also led to a correction for IPv6 addresses with a zone, and a second look at that one found that it was too broad. Both are corrected and tested again."
+    "Agents check every pull request with a review procedure written for RenkuOS before it leaves draft, and again when its code changes. The first round found no blocker, but it found a side effect: the multicast fix silently accepted a source that had already been added. It also led to a correction for IPv6 addresses with a zone, and a second look at that one found that it was too broad. Both are corrected and tested again. The second round found three sentences in the descriptions that claimed too much."
    ]
   ],
   "open": [
-   "The three net_server pull requests (#2384 to #2386) have so far only been tested together with the other fixes. Tests of each by itself are running.",
    "The seven other fixes are not sent yet: six TCP and HTTPS fixes build on pull requests that have to be merged first, and the 169.254.x.x fix goes last because it needed the most corrections.",
    "The correction for jobs that wait for the network was tested in a small program with the same code, not in the rebuilt launch_daemon.",
    "Real Wi-Fi, real network cards, 32-bit and arm64 have not been tested.",
