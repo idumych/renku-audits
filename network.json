@@ -6,7 +6,7 @@
  "title": "Network stack audit: findings",
  "updated": "2026-12-28",
  "base": "115aa03",
- "summary": "An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs. They were found by reading the code. Fixes for all of them are written and tested. Nine are open as draft pull requests; the other seven will follow. Drivers, PPP, Bluetooth and the command-line tools were not read.",
+ "summary": "An audit of the network stack (TCP, IP, sockets, net_server and the HTTP and TLS kits) on RenkuOS/Source main. These are its ordinary bugs. They were found by reading the code. Fixes for all of them are written and tested. Nine are open as pull requests; five of them are ready for the maintainers to review and four are still drafts. The other seven will follow. Drivers, PPP, Bluetooth and the command-line tools were not read.",
  "areas": [
   {
    "id": "tcp",
@@ -214,8 +214,8 @@
   "2392": "network stack: remove code that nothing uses"
  },
  "notice": [
-  "This audit has also found 38 security-related problems, some of them serious.",
-  "They aren't listed or counted here because they have no fix yet. Most were found by reading the code, a few more while testing the fixes; two have been reproduced. Details will go to the RenkuOS maintainers privately, and will be added here once fixes are out."
+  "This audit has also found 40 security-related problems, some of them serious.",
+  "They aren't listed or counted here because they have no fix yet. Most were found by reading the code, a few more while testing and reviewing the fixes; two have been reproduced. Details will go to the RenkuOS maintainers privately, and will be added here once fixes are out."
  ],
  "testing": {
   "lead": "Each bug fix is tested on a running Renku OS x86_64 system in a virtual machine, once with the old code and once with the new. A fix counts as proven only when its test fails on the old code and passes on the new. Tests, audits and fixes are done by Claude agents; no person has reviewed the fixes yet.",
@@ -274,7 +274,7 @@
    [
     "Multicast group with a second source",
     "\"Address already in use\"",
-    "Joins, and packets from both sources arrive"
+    "Joins, and packets from both sources arrive. Adding the same source twice is refused"
    ],
    [
     "Tunnel read with O_NONBLOCK",
@@ -289,7 +289,7 @@
    [
     "HTTPS to an IP address",
     "A valid certificate is refused",
-    "Accepted; a certificate for another address is still refused"
+    "Accepted, also for IPv6; a certificate for another address is still refused"
    ],
    [
     "The end of an HTTPS reply",
@@ -302,7 +302,7 @@
     "The same. Earlier versions of our fix made this take two minutes"
    ]
   ],
-  "rows_note": "All of this ran on December 28, with all fixes in one build. The TCP code was corrected twice more after most of the TCP results above. The TCP tests, including the slow reader, passed again on the final code. Keepalive and the wider set with real programs on both ends ran on the version before; its cases for the last correction ran again on the final one.",
+  "rows_note": "All of this ran on December 28, with all fixes in one build. Six of the nine pull requests have since been tested by themselves too, and pass. The TCP code was corrected twice more after most of the TCP results above. The TCP tests, including the slow reader, passed again on the final code. Keepalive and the wider set with real programs on both ends ran on the version before; its cases for the last correction ran again on the final one.",
   "steps": [
    [
     "Old against new",
@@ -323,10 +323,14 @@
    [
     "What the audits missed",
     "Six passes read the closed-window fix and none saw that it made something worse: sending to a program that had already closed took 123 seconds to fail instead of 1. Our tests missed it too, because the test itself played the other side. A test with two real connections found it. A wider test then found the same delay for a program that shuts its connection down without closing it. Both are back to about 1 second and have a test."
+   ],
+   [
+    "Review of the pull requests",
+    "Agents check every pull request with a review procedure written for RenkuOS before it leaves draft, and again when its code changes. The first round found no blocker, but it found a side effect: the multicast fix silently accepted a source that had already been added. It also led to a correction for IPv6 addresses with a zone, and a second look at that one found that it was too broad. Both are corrected and tested again."
    ]
   ],
   "open": [
-   "The pull requests were tested together in one build. Each was also built by itself, but not run by itself.",
+   "The three net_server pull requests (#2384 to #2386) have so far only been tested together with the other fixes. Tests of each by itself are running.",
    "The seven other fixes are not sent yet: six TCP and HTTPS fixes build on pull requests that have to be merged first, and the 169.254.x.x fix goes last because it needed the most corrections.",
    "The correction for jobs that wait for the network was tested in a small program with the same code, not in the rebuilt launch_daemon.",
    "Real Wi-Fi, real network cards, 32-bit and arm64 have not been tested.",
